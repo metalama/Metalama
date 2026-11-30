@@ -549,6 +549,9 @@ public abstract partial class CachingBackend : IDisposable, IAsyncDisposable
     /// Removes a cache item from the cache given its key.
     /// </summary>
     /// <param name="key">The key of the cache item.</param>
+    /// <remarks>
+    /// <para>An invalidation removes only the items that are in the cache when it runs. When a value is being computed during the invalidation, this value is stored afterwards and can be stale until it expires or is invalidated again. See <see href="@caching-invalidation"/> for details.</para>
+    /// </remarks>
     public void RemoveItem( string key )
     {
         using ( var activity = this.LogSource.Default.OpenActivity( Formatted( "RemoveItem( \"{Key}\" )", key ) ) )
@@ -575,6 +578,9 @@ public abstract partial class CachingBackend : IDisposable, IAsyncDisposable
     /// <param name="key">The key of the cache item.</param>
     /// <param name="cancellationToken">A <see cref="CancellationToken"/>.</param>
     /// <returns>A <see cref="Task"/>.</returns>
+    /// <remarks>
+    /// <para>An invalidation removes only the items that are in the cache when it runs. When a value is being computed during the invalidation, this value is stored afterwards and can be stale until it expires or is invalidated again. See <see href="@caching-invalidation"/> for details.</para>
+    /// </remarks>
     public async ValueTask RemoveItemAsync( string key, CancellationToken cancellationToken = default )
     {
         using ( var activity = this.LogSource.Default.OpenAsyncActivity( Formatted( "RemoveItemAsync( \"{Key}\" )", key ) ) )
@@ -623,6 +629,9 @@ public abstract partial class CachingBackend : IDisposable, IAsyncDisposable
     /// Removes from the cache all items that have a specific dependency.
     /// </summary>
     /// <param name="key">The dependency key.</param>
+    /// <remarks>
+    /// <para>An invalidation removes only the items that are in the cache when it runs. When a value is being computed during the invalidation, this value is stored afterwards and can be stale until it expires or is invalidated again. See <see href="@caching-invalidation"/> for details.</para>
+    /// </remarks>
     public void InvalidateDependency( string key )
     {
         using ( var activity = this.LogSource.Default.OpenActivity( Formatted( "InvalidateDependency( \"{Key}\" )", key ) ) )
@@ -648,6 +657,9 @@ public abstract partial class CachingBackend : IDisposable, IAsyncDisposable
     /// <summary>
     /// Removes from the cache all items that have a specific dependency.
     /// </summary>
+    /// <remarks>
+    /// <para>An invalidation removes only the items that are in the cache when it runs. When a value is being computed during the invalidation, this value is stored afterwards and can be stale until it expires or is invalidated again. See <see href="@caching-invalidation"/> for details.</para>
+    /// </remarks>
     public void InvalidateDependencies( IReadOnlyCollection<string> keys )
     {
         using ( var activity = this.LogSource.Default.OpenActivity( Formatted( "InvalidateDependencies( \"{Keys}\" )", keys ) ) )
@@ -679,6 +691,9 @@ public abstract partial class CachingBackend : IDisposable, IAsyncDisposable
     /// <param name="key">The dependency key.</param>
     /// <param name="cancellationToken">A <see cref="CancellationToken"/>.</param>
     /// <returns>A <see cref="Task"/>.</returns>
+    /// <remarks>
+    /// <para>An invalidation removes only the items that are in the cache when it runs. When a value is being computed during the invalidation, this value is stored afterwards and can be stale until it expires or is invalidated again. See <see href="@caching-invalidation"/> for details.</para>
+    /// </remarks>
     public async ValueTask InvalidateDependencyAsync( string key, CancellationToken cancellationToken = default )
     {
         using ( var activity =
@@ -710,6 +725,9 @@ public abstract partial class CachingBackend : IDisposable, IAsyncDisposable
     /// <param name="keys">The dependency keys.</param>
     /// <param name="cancellationToken">A <see cref="CancellationToken"/>.</param>
     /// <returns>A <see cref="Task"/>.</returns>
+    /// <remarks>
+    /// <para>An invalidation removes only the items that are in the cache when it runs. When a value is being computed during the invalidation, this value is stored afterwards and can be stale until it expires or is invalidated again. See <see href="@caching-invalidation"/> for details.</para>
+    /// </remarks>
     public async ValueTask InvalidateDependenciesAsync( IReadOnlyCollection<string> keys, CancellationToken cancellationToken = default )
     {
         using ( var activity =

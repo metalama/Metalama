@@ -25,6 +25,7 @@ namespace Metalama.Patterns.Caching;
 /// <item><description>Invalidating specific cached method calls (<see cref="Invalidate{TReturn}(ICachingService, Func{TReturn})"/>).</description></item>
 /// <item><description>Refreshing cached values (<see cref="Refresh{TReturn}(ICachingService, Func{TReturn})"/>).</description></item>
 /// </list>
+/// <para>An invalidation removes only the items that are in the cache when it runs. When a value is being computed during the invalidation, this value is stored afterwards and can be stale until it expires or is invalidated again. See <see href="@caching-invalidation"/> for details.</para>
 /// </remarks>
 /// <seealso cref="ICachingService"/>
 /// <seealso cref="Dependencies.ICacheDependency"/>

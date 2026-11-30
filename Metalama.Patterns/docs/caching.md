@@ -262,6 +262,16 @@ Wraps `ICachingSerializer`, adding metadata marker byte:
 3. Re-check cache after acquiring lock
 4. Fall back to lock timeout handler if timeout exceeded
 
+### Known Limitation: Invalidation During a Computation
+
+An invalidation removes only the items that are in the cache when it runs. The caching frontend calls the method after a cache miss and stores the returned value afterwards. When an invalidation runs between these two steps, it finds neither the cache item nor the registration of the item under its dependencies, so it removes nothing. The value that the method computed from the old data is then stored and returned until it expires or is invalidated again.
+
+This applies to all invalidation APIs (`CachingService.Invalidate*`, `[InvalidateCache]`, `CachingBackend.InvalidateDependency*` and `CachingBackend.RemoveItem*`) and to an auto-reload refresh that is in progress during an invalidation. With a distributed backend (Redis) or a `CacheSynchronizer`, the computation and the invalidation can run in different processes. The invalidation methods do not acquire the lock of the locking strategy, so the locking strategy does not prevent this sequence.
+
+This is a known and documented limitation (#2375). Most caches, including `IMemoryCache` and `IDistributedCache`, behave in the same way. The mitigation is a finite absolute or sliding expiration on cached methods whose data can change. A fix with tombstones and a precondition on `SetItem` was evaluated and rejected as too heavy. The skipped tests in `CachingFrontendInvalidationRaceTests` reproduce the sequence.
+
+The conceptual documentation describes this limitation in the `caching-invalidation` article.
+
 ## Cache Items
 
 ### `CacheItem`
