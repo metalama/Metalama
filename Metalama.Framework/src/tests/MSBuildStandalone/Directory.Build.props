@@ -1,0 +1,26 @@
+<Project>
+
+  <!--
+    Deliberately does not import the Directory.Build.props above it. Metalama.Framework\Directory.Build.props
+    imports PostSharp.Engineering.Sdk, which MSBuild resolves only through the msbuild-sdks section of the
+    global.json that 'Build.ps1 prepare' generates. The TestWinArm64 build configuration runs these scenarios
+    against the packages of another build, without preparing the checkout, so it has no global.json.
+
+    The generated version file is imported directly instead. It defines MetalamaVersion and appends the
+    package directories to RestoreAdditionalProjectSources, which is all a scenario needs to reference the
+    packages of this build.
+  -->
+  <Import Project="$(MSBuildThisFileDirectory)..\..\..\..\eng\Versions.g.props" Condition="Exists('$(MSBuildThisFileDirectory)..\..\..\..\eng\Versions.g.props')" />
+
+  <PropertyGroup>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <Target Name="ValidateMetalamaVersion" BeforeTargets="Restore;CollectPackageReferences">
+    <Error
+      Condition="'$(MetalamaVersion)' == ''"
+      Text="The MetalamaVersion property is not defined. Check that 'Build.ps1 prepare' has run, or, on the build server, that eng\Versions.g.props was written from the artifacts of the build this one depends on." />
+  </Target>
+
+</Project>

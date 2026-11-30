@@ -909,6 +909,119 @@ object RunAllDockerTests : BuildType({
 
 })
 
+object TestWinArm64 : BuildType({
+
+    name = "MSBuild Standalone Tests Windows ARM64"
+
+    artifactRules = """+:artifacts/logs/**/*=>logs
++:artifacts/testResults/**/*=>artifacts/testResults"""
+
+    params {
+        text(
+            "Exec.Arguments", 
+            "", 
+            label ="eng\\TestWinArm64.ps1 Arguments",
+            description = "Arguments to append to the 'Execute eng\\TestWinArm64.ps1' build step.", allowEmpty = true)
+    }
+
+    vcs {
+        root(AbsoluteId("Metalama_Metalama20270_Metalama"))
+     checkoutMode = CheckoutMode.ON_AGENT
+    }
+
+    steps {
+        powerShell {
+            name = "Clean NuGet cache of produced and dependency packages"
+            id = "CleanNuGetCache"
+            edition = PowerShellStep.Edition.Core
+            scriptMode = file {
+                path = "eng/CleanUpBuildAgent.ps1"
+            }
+            noProfile = false
+            scriptArgs = " "
+        }
+        powerShell {
+            name = "Copy nuget.restored.config to nuget.config"
+            id = "CopyNuGetConfig"
+            edition = PowerShellStep.Edition.Core
+            scriptMode = script {
+                content = "Copy-Item -Path \"artifacts/publish/private/nuget.restored.config\" -Destination \"nuget.config\" -Force;Copy-Item -Path \"artifacts/publish/private/nuget.restored.config\" -Destination \"nuget.wsl.config\" -Force;"
+            }
+            noProfile = false
+        }
+        powerShell {
+            name = "Create eng/Versions.g.props"
+            id = "CreateVersionsFile"
+            edition = PowerShellStep.Edition.Core
+            scriptMode = script {
+                content = "New-Item -Path \"eng/Versions.g.props\" -ItemType File -Force -Value \"<Project><Import Project=`\"../artifacts/publish/private/Metalama.version.props`\" /><Import Project=`\"../dependencies/Backstage/Backstage.version.props`\" /><Import Project=`\"../dependencies/Metalama.Compiler/Metalama.Compiler.version.props`\" /></Project>\" | Out-Null;"
+            }
+            noProfile = false
+        }
+        powerShell {
+            name = "Execute eng\\TestWinArm64.ps1"
+            id = "Exec"
+            edition = PowerShellStep.Edition.Core
+            scriptMode = file {
+                path = "eng/TestWinArm64.ps1"
+            }
+            noProfile = false
+            scriptArgs = "-Configuration Debug %Exec.Arguments%"
+        }
+    }
+
+    failureConditions {
+        executionTimeoutMin = 60
+    }
+
+    requirements {
+        equals("container.engine.osType", "windows")
+        matches("env.PROCESSOR_IDENTIFIER", ".*ARMv8.*")
+        moreThan("teamcity.agent.hardware.memorySizeMb", "8192")
+    }
+
+    features {
+        swabra {
+            filesCleanup = Swabra.FilesCleanup.BEFORE_BUILD
+            lockingProcesses = Swabra.LockingProcessPolicy.KILL
+            verbose = true
+        }
+        gitHubAppBuildScopedToken {
+            parameterName = "env.GITHUB_TOKEN"
+            connectionId = "%GITHUB_CONNECTION_METALAMA%"
+            targetRepositories = "Metalama"
+        }
+    }
+
+    dependencies {
+        snapshot(DebugBuild) {
+                 onDependencyFailure = FailureAction.FAIL_TO_START
+        }
+
+        artifacts(DebugBuild) { 
+            cleanDestination = true
+            artifactRules = "+:artifacts/publish/private/**/*=>artifacts/publish/private"
+        }
+        snapshot(AbsoluteId("Backstage_Backstage20270_DebugBuild")) {
+                 onDependencyFailure = FailureAction.FAIL_TO_START
+        }
+
+        artifacts(AbsoluteId("Backstage_Backstage20270_DebugBuild")) { 
+            cleanDestination = true
+            artifactRules = "+:artifacts/publish/private/**/*=>dependencies/Backstage"
+        }
+        snapshot(AbsoluteId("Metalama_Metalama20270_MetalamaCompiler_ReleaseBuild")) {
+                 onDependencyFailure = FailureAction.FAIL_TO_START
+        }
+
+        artifacts(AbsoluteId("Metalama_Metalama20270_MetalamaCompiler_ReleaseBuild")) { 
+            cleanDestination = true
+            artifactRules = "+:artifacts/packages/Release/Shipping/**/*=>dependencies/Metalama.Compiler"
+        }
+     }
+
+})
+
 object PlatformTestLinuxX64Net100 : BuildType({
 
     name = "Platform Tests Linux x64: net10.0"
@@ -1107,9 +1220,10 @@ object PlatformTests : Project({
 
     name = "Platform Tests"
 
+    buildType(TestWinArm64)
     buildType(PlatformTestLinuxX64Net100)
     buildType(PlatformTestMacOsArm64Net100)
 
-    buildTypesOrder = arrayListOf(PlatformTestLinuxX64Net100,PlatformTestMacOsArm64Net100)
+    buildTypesOrder = arrayListOf(TestWinArm64,PlatformTestLinuxX64Net100,PlatformTestMacOsArm64Net100)
 
 })

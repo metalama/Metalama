@@ -13,6 +13,7 @@ Tests are orchestrated by PostSharp.Engineering through `Build.ps1 test`. The au
 | **Template tests** | `Metalama.Framework.Tests.TemplateTests` | Same framework, template compilation + expansion in isolation. | Custom (own `TestRunnerFactory`) |
 | **Linker tests** | `Metalama.Framework.Tests.LinkerTests` | Same framework, the aspect linker in isolation. | Custom (own `TestRunnerFactory`) |
 | **Standalone tests** | `Standalone/` | Full `dotnet build`/`dotnet test`/MSBuild of real projects; assert via `test.json`. | `ManyDotNetSolutions` |
+| **MSBuild standalone tests** | `MSBuildStandalone/` | Real projects built by the desktop `MSBuild.exe`, which loads the .NET Framework compilers of Metalama.Compiler. Also run on Windows ARM64. | `ManyMSBuildSolutions` |
 | **Design-time standalone** | `DesignTimeStandalone/` | Real projects driven through a simulated IDE design-time host. | `ManyDesignTimeSolutions` + `Metalama.DesignTime.HostSimulator` |
 | **Analyzer tests** | `Metalama.Framework.Engine.Analyzers.Tests` | Roslyn analyzers that police Metalama's own source. | xUnit |
 | **Workspace tests** | `Metalama.Framework.Tests.Workspaces` | `Metalama.Framework.Workspaces` against a real `MSBuildWorkspace`. | xUnit |
@@ -242,6 +243,12 @@ Diagnostic matching keeps only output lines containing the literal `: error ` or
 ```
 
 When `dotnet build` cannot express the orchestration (e.g. a `dotnet`-built library consumed by a desktop-MSBuild app, or a cache-busting salt), a scenario uses a `*.proj` wrapper with a `<Target Name="Build">` instead (e.g. `Issue31024.proj`). Prefer `test.json` where possible, and add a `README.md` explaining why a failure outcome is expected.
+
+## MSBuild standalone tests
+
+[`MSBuildStandalone/`](../src/tests/MSBuildStandalone) holds scenarios built by the desktop (.NET Framework) `MSBuild.exe` instead of `dotnet`, with the same `test.json`. They are run by `ManyMSBuildSolutions` of PostSharp.Engineering, which finds `MSBuild.exe` with `vswhere`, or takes it from the `ENG_MSBUILD_EXE` environment variable. Only the desktop MSBuild loads the `tasks\net472` and `tasks\net472-arm64` compiler deployments of Metalama.Compiler, and only with `RoslynCompilerType=Framework` or without a .NET 10 runtime, because otherwise Metalama.Compiler bridges to the .NET compiler.
+
+`Build.ps1 test` runs them on x64. The `TestWinArm64` configuration of the `Platform Tests` sub-project runs them on the Windows ARM64 agent, against the packages of a Debug build, with the native ARM64 MSBuild: see [`eng/TestWinArm64.ps1`](../../eng/TestWinArm64.ps1), which also checks the logs for what a green build cannot show. It has no trigger. The directory is isolated from the `Directory.Build.props` of `Metalama.Framework`, for the reason given in its [`README.md`](../src/tests/MSBuildStandalone/README.md).
 
 ## Design-time standalone tests and the host simulator
 

@@ -1,0 +1,10 @@
+<Project>
+  <!--
+    Central Package Management looks for this file independently of Directory.Build.props. Without it the
+    Directory.Packages.props of the repository applies, which these scenarios do not need, so they state the
+    versions of their package references themselves.
+  -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+</Project>
