@@ -123,7 +123,13 @@ var product = new Product( MetalamaDependencies.Metalama )
         new DotNetSolution( "Metalama.Extensions/Metalama.Extensions.sln" ) { CanFormatCode = true, FormatExclusions = ["src\\tests\\*AspectTests\\**\\*"] },
         new DotNetSolution( "Metalama.Patterns/Metalama.Patterns.sln" ) { CanFormatCode = true, FormatExclusions = ["src\\tests\\*AspectTests\\**\\*"] },
         new DotNetSolution( "Metalama.Migration/Metalama.Migration.sln" ) { CanFormatCode = true },
-        new DotNetSolution( "Metalama.Introspection/Metalama.Introspection.sln" ) { CanFormatCode = true }
+        new DotNetSolution( "Metalama.Introspection/Metalama.Introspection.sln" ) { CanFormatCode = true },
+
+        // Scenarios built with the desktop MSBuild.exe rather than with 'dotnet', because only the desktop MSBuild loads
+        // the .NET Framework compilers of Metalama.Compiler (tasks\net472 and tasks\net472-arm64). Last in the list so
+        // that the numbers of the other solutions do not change. They also run on Windows ARM64 in the TestWinArm64
+        // configuration below. See Metalama.Framework/src/tests/MSBuildStandalone/README.md.
+        new ManyMSBuildSolutions( "Metalama.Framework/src/tests/MSBuildStandalone" ) { IsTestOnly = true }
     ],
     PublicArtifacts = Pattern.Create(
         "Metalama.Framework.$(PackageVersion).nupkg",
@@ -265,9 +271,13 @@ var product = new Product( MetalamaDependencies.Metalama )
                 new BuildAgentRequirement( "teamcity.agent.jvm.os.name", "Mac OS X" ),
                 new BuildAgentRequirement( "teamcity.agent.jvm.os.arch", "aarch64" ) ) ) { ProjectFolder = "Platform Tests" }
     ],
-    AdditionalCiBuildConfigurations = DockerTestsAdditionalCiBuildConfiguration.WithCompositeConfiguration(
-        CreateDockerTestConfiguration( DockerTestPlatform.WindowsX64, "Windows x64" ),
-        CreateDockerTestConfiguration( DockerTestPlatform.LinuxX64, "Linux x64" ) )
+    AdditionalCiBuildConfigurations =
+    [
+        .. DockerTestsAdditionalCiBuildConfiguration.WithCompositeConfiguration(
+            CreateDockerTestConfiguration( DockerTestPlatform.WindowsX64, "Windows x64" ),
+            CreateDockerTestConfiguration( DockerTestPlatform.LinuxX64, "Linux x64" ) ),
+        CreateWindowsArm64TestConfiguration()
+    ]
 };
 
 product.PrepareCompleted += OnPrepareCompleted;
@@ -312,6 +322,38 @@ static ContainerHostRequirements CreateLinuxContainerHostRequirements()
             new BuildAgentRequirement( "teamcity.agent.jvm.os.name", "Linux" ),
             new BuildAgentRequirement( "teamcity.agent.jvm.os.arch", "amd64" )
         ]
+    };
+
+/// <summary>
+/// Creates the configuration that runs the MSBuild standalone scenarios on Windows ARM64, against the packages of the
+/// Debug build. Only there does the desktop MSBuild load tasks\net472-arm64 of Metalama.Compiler
+/// (metalama/Metalama.Compiler#196). The script, not the engineering tool, chooses the MSBuild: see eng/TestWinArm64.ps1.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Plain <see cref="BuildAgentRequirements"/> rather than <see cref="ContainerHostRequirements"/>, which is what makes the
+/// step run on the host: no container engine runs a native ARM64 Windows container, so the agent has none. The
+/// requirements are those of the Windows ARM64 configurations of PostSharp and Metalama.Compiler, which run on the same
+/// agent, bldwin11arm64-g1-01. It reports <c>container.engine.osType=windows</c> although it has no engine, and the
+/// full description of its processor in <c>env.PROCESSOR_IDENTIFIER</c>, hence the <c>.*</c> around <c>ARMv8</c>.
+/// The agent belongs to the 'Azure' pool, so the TeamCity project must be assigned to that pool.
+/// </para>
+/// <para>
+/// Started by hand rather than by a trigger, as the other configurations of the Platform Tests sub-project: the agent
+/// is a cloud VM that TeamCity starts on demand, and it is the only one of its kind.
+/// </para>
+/// </remarks>
+static PowershellAdditionalCiBuildConfiguration CreateWindowsArm64TestConfiguration()
+    => new( "TestWinArm64", "MSBuild Standalone Tests Windows ARM64", "eng\\TestWinArm64.ps1", "-Configuration Debug" )
+    {
+        BuildSnapshotDependency = BuildConfiguration.Debug,
+        BuildAgentRequirements = new BuildAgentRequirements(
+            new BuildAgentRequirement( "container.engine.osType", "windows" ),
+            new BuildAgentRequirement( "env.PROCESSOR_IDENTIFIER", ".*ARMv8.*", RequirementComparisonType.Matches ),
+            new BuildAgentRequirement( "teamcity.agent.hardware.memorySizeMb", "8192", RequirementComparisonType.MoreThan ) ),
+        TimeoutInMinutes = 60,
+        ProjectFolder = "Platform Tests",
+        ArtifactRules = ["+:artifacts/logs/**/*=>logs", "+:artifacts/testResults/**/*=>artifacts/testResults"]
     };
 
 /// <summary>

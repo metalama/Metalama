@@ -1,0 +1,11 @@
+{
+    "BuildOnly": true,
+    "Target": "Rebuild",
+    "Properties": { "RoslynCompilerType": "Framework" },
+    "ExpectedDiagnosticsRegexes": [ "FCS001" ],
+    "ForbiddenDiagnosticsRegexes": [ "MSB6006", "LAMA0001", "CS0006", "CS0009", "CS8032" ],
+    "Matrix": [
+        { "Name": "server", "Properties": { "UseSharedCompilation": "true" } },
+        { "Name": "no-server", "Properties": { "UseSharedCompilation": "false" } }
+    ]
+}

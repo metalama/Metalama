@@ -1,0 +1,4 @@
+<Project>
+  <!-- Stops MSBuild from importing the Directory.Build.targets above, which imports PostSharp.Engineering.Sdk.
+       See Directory.Build.props. -->
+</Project>
