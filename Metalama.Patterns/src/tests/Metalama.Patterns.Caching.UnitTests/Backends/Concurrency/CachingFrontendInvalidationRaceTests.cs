@@ -95,7 +95,7 @@ public sealed partial class CachingFrontendInvalidationRaceTests : BaseCachingTe
     /// under the dependency, and the invalidation removes nothing. The first call then stores version 1 with its
     /// dependency, and the second call returns version 1 from the cache.
     /// </remarks>
-    [Fact( Skip = "Not fixed: a value computed before an invalidation can be stored after it, because no layer of the caching stack orders the store after the invalidation. A fix needs a design decision, such as invalidation versions checked by the frontend." )]
+    [Fact( Skip = "Documented limitation (#2375): a value computed before an invalidation can be stored after it, and is served until it expires. See the known limitation in docs/caching.md and in the caching-invalidation conceptual article." )]
     public void CachedMethod_DependencyInvalidatedDuringComputation_IsRecomputedOnNextCall()
     {
         this.RunInvalidationDuringSynchronousComputation( _ => CachingService.Default.Invalidate( _dependencyKey ) );
@@ -111,7 +111,7 @@ public sealed partial class CachingFrontendInvalidationRaceTests : BaseCachingTe
     /// stores version 1, and the second call returns version 1 from the cache. The profile uses the default locking
     /// strategy. The invalidation does not acquire the lock of the key with any locking strategy.
     /// </remarks>
-    [Fact( Skip = "Not fixed: a value computed before an invalidation can be stored after it, because no layer of the caching stack orders the store after the invalidation. A fix needs a design decision, such as invalidation versions checked by the frontend." )]
+    [Fact( Skip = "Documented limitation (#2375): a value computed before an invalidation can be stored after it, and is served until it expires. See the known limitation in docs/caching.md and in the caching-invalidation conceptual article." )]
     public void CachedMethod_InvalidatedByMethodKeyDuringComputation_IsRecomputedOnNextCall()
     {
         this.RunInvalidationDuringSynchronousComputation( source => CachingService.Default.Invalidate( source.GetVersion ) );
@@ -126,7 +126,7 @@ public sealed partial class CachingFrontendInvalidationRaceTests : BaseCachingTe
     /// The first call runs on a dedicated thread, which waits synchronously for the task of the cached method. The
     /// invalidation and the second call use the asynchronous methods of the caching service.
     /// </remarks>
-    [Fact( Skip = "Not fixed: a value computed before an invalidation can be stored after it, because no layer of the caching stack orders the store after the invalidation. A fix needs a design decision, such as invalidation versions checked by the frontend." )]
+    [Fact( Skip = "Documented limitation (#2375): a value computed before an invalidation can be stored after it, and is served until it expires. See the known limitation in docs/caching.md and in the caching-invalidation conceptual article." )]
     public async Task CachedMethodAsync_DependencyInvalidatedDuringComputation_IsRecomputedOnNextCall()
     {
         using var context = this.InitializeTest( _profileName );
@@ -182,7 +182,7 @@ public sealed partial class CachingFrontendInvalidationRaceTests : BaseCachingTe
     /// work items before the second call, so that the second call does not run concurrently with the refresh.
     /// </para>
     /// </remarks>
-    [Fact( Skip = "Not fixed: a value computed before an invalidation can be stored after it, because no layer of the caching stack orders the store after the invalidation. A fix needs a design decision, such as invalidation versions checked by the frontend." )]
+    [Fact( Skip = "Documented limitation (#2375): a value computed before an invalidation can be stored after it, and is served until it expires. See the known limitation in docs/caching.md and in the caching-invalidation conceptual article." )]
     public void AutoReloadedMethod_DependencyInvalidatedDuringRefresh_ReturnsNewDataOnNextCall()
     {
         using var context = this.InitializeTest( _profileName );

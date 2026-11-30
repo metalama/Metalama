@@ -32,6 +32,7 @@ namespace Metalama.Patterns.Caching.Aspects;
 /// use the constructor overload that accepts a <see cref="Type"/> parameter.</para>
 /// <para>For imperative invalidation without an aspect, use the <see cref="CachingServiceExtensions.Invalidate{TReturn,TParam1}"/>
 /// method or the <see cref="CachingServiceExtensions.InvalidateAsync{TReturn, TParam1}"/> method.</para>
+/// <para>An invalidation removes only the items that are in the cache when it runs. When a value is being computed during the invalidation, this value is stored afterwards and can be stale until it expires or is invalidated again. See <see href="@caching-invalidation"/> for details.</para>
 /// </remarks>
 /// <seealso cref="CacheAttribute"/>
 /// <seealso cref="NotCacheKeyAttribute"/>
