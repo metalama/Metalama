@@ -76,10 +76,18 @@ public abstract class CachingBackendClock
     /// A clock that reads a <see cref="System.TimeProvider"/> with the resolution of its high-frequency timestamp.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// On .NET Framework, the wall clock has a resolution of about fifteen milliseconds, so an invalidation and the start of
     /// the computation that follows it would often be timed at the same instant, and the computed item would be rejected.
-    /// The clock therefore adds the elapsed time of the high-frequency timestamp to a reading of the wall clock, which it
-    /// reads again every minute so that it does not drift away from the wall clock. The returned time never decreases.
+    /// The clock therefore adds the elapsed time of the high-frequency timestamp, which is monotonic, to a reading of the
+    /// wall clock (the anchor).
+    /// </para>
+    /// <para>
+    /// The anchor is read again every minute, so that the clock follows the corrections of the wall clock. When the wall
+    /// clock has been set back, the new anchor is the current time of the clock instead, so that the clock keeps advancing
+    /// and does not stay at the same time until the wall clock catches up. The returned time never decreases, also across
+    /// threads that read different anchors.
+    /// </para>
     /// </remarks>
     private sealed class TimeProviderClock : CachingBackendClock
     {
@@ -101,22 +109,18 @@ public abstract class CachingBackendClock
         public override DateTimeOffset GetCurrentTime()
         {
             var anchor = Volatile.Read( ref this._anchor );
-            var elapsed = this._timeProvider.GetElapsedTime( anchor.Timestamp );
+            var timestamp = this._timeProvider.GetTimestamp();
+            var elapsed = this._timeProvider.GetElapsedTime( anchor.Timestamp, timestamp );
+            var ticks = anchor.UtcTicks + elapsed.Ticks;
 
-            long ticks;
-
-            if ( elapsed >= _anchorLifetime || elapsed < TimeSpan.Zero )
+            if ( elapsed >= _anchorLifetime )
             {
-                anchor = new Anchor( this._timeProvider.GetUtcNow().UtcTicks, this._timeProvider.GetTimestamp() );
-                Volatile.Write( ref this._anchor, anchor );
-                ticks = anchor.UtcTicks;
-            }
-            else
-            {
-                ticks = anchor.UtcTicks + elapsed.Ticks;
+                // A wall clock that has been set back does not move the clock back.
+                ticks = Math.Max( this._timeProvider.GetUtcNow().UtcTicks, ticks );
+                Volatile.Write( ref this._anchor, new Anchor( ticks, timestamp ) );
             }
 
-            // The time never decreases, even when the wall clock is set back.
+            // The time never decreases, also when another thread reads an older anchor.
             while ( true )
             {
                 var lastTicks = Volatile.Read( ref this._lastTicks );

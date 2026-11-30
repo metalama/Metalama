@@ -245,12 +245,23 @@ internal sealed partial class LayeredCachingBackendEnhancer : CachingBackendEnha
         return false;
     }
 
+    /// <summary>
+    /// Removes the local copy of an item that the remote cache has rejected, and the local items that may have read it
+    /// while the remote store was pending.
+    /// </summary>
+    /// <remarks>
+    /// The remote cache invalidates its own dependents of the key. The local items that depend on the key are invalidated
+    /// here, because they may have been computed from the local copy. A computation that has read the local copy and has
+    /// not stored its item yet is rejected by the remote cache, which has recorded the key as invalidated.
+    /// </remarks>
     private void RemoveRejectedLocalItem( string key, MemoryCacheItem? localItem )
     {
         if ( localItem != null )
         {
             this.LocalCache.RemoveItemImpl( key, expectedItem: localItem );
         }
+
+        this.LocalCache.InvalidateDependentsOfRejectedKey( key );
     }
 
     /// <inheritdoc />

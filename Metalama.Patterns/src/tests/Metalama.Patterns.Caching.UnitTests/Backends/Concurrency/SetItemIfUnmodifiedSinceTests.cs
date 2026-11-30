@@ -5,7 +5,10 @@
 using Metalama.Patterns.Caching.Backends;
 using Metalama.Patterns.Caching.Implementation;
 using Metalama.Patterns.Caching.TestHelpers;
+using Metalama.Patterns.Caching.Tests.Implementation;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
+using ITestSynchronizationProvider = SharpCrafters.Common.Testing.Hooks.ITestSynchronizationProvider;
 
 namespace Metalama.Patterns.Caching.Tests.Backends.Concurrency;
 
@@ -24,6 +27,9 @@ public sealed class SetItemIfUnmodifiedSinceTests
     private const string _dependency = "dependency";
     private const string _otherDependency = "other-dependency";
     private const string _innerKey = "inner";
+    private const string _otherKey = "other";
+
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds( 10 );
 
     private static readonly DateTimeOffset _origin = new( 2026, 1, 1, 0, 0, 0, TimeSpan.Zero );
 
@@ -364,6 +370,175 @@ public sealed class SetItemIfUnmodifiedSinceTests
         var start = backend.Clock.GetCurrentTime();
 
         Assert.False( backend.SetItem( _key, new CacheItem( "value", [_dependency] ), start ) );
+    }
+
+    [Fact]
+    public async Task InvalidatedBeforeStore_RaisesItemRemoved()
+    {
+        using var fakes = new FakeCachingServices( _origin );
+        using var backend = CreateMemoryBackend( fakes );
+        var removedKeys = new List<(string Key, CacheItemRemovedReason Reason)>();
+        backend.ItemRemoved += ( _, args ) => removedKeys.Add( (args.Key, args.RemovedReason) );
+
+        var start = backend.Clock.GetCurrentTime();
+        backend.InvalidateDependency( _dependency );
+
+        Assert.False( backend.SetItem( _key, new CacheItem( "value", [_dependency] ), start ) );
+        await fakes.WhenPendingWorkItemsCompletedAsync( TestContext.Current.CancellationToken );
+
+        // The event starts another refresh of an auto-reloaded item, although no item has been removed.
+        Assert.Contains( (_key, CacheItemRemovedReason.Invalidated), removedKeys );
+    }
+
+    [Fact]
+    public async Task SupersededByNewerValue_RaisesNoItemRemoved()
+    {
+        using var fakes = new FakeCachingServices( _origin );
+        using var backend = CreateMemoryBackend( fakes );
+
+        var olderStart = backend.Clock.GetCurrentTime();
+        fakes.TimeProvider.Advance( TimeSpan.FromSeconds( 1 ) );
+        Assert.True( backend.SetItem( _key, new CacheItem( "newer-value" ), backend.Clock.GetCurrentTime() ) );
+        await fakes.WhenPendingWorkItemsCompletedAsync( TestContext.Current.CancellationToken );
+
+        var removedKeys = new List<string>();
+        backend.ItemRemoved += ( _, args ) => removedKeys.Add( args.Key );
+
+        Assert.False( backend.SetItem( _key, new CacheItem( "older-value" ), olderStart ) );
+        await fakes.WhenPendingWorkItemsCompletedAsync( TestContext.Current.CancellationToken );
+
+        // The key holds a newer value, so no refresh is needed.
+        Assert.DoesNotContain( _key, removedKeys );
+    }
+
+    /// <summary>
+    /// A conditional store is paused after it has stored its item and before it checks the invalidation records again.
+    /// Meanwhile, a dependency of the item is invalidated, and an item that depends on the key of the stored item is
+    /// stored, as a computation that read the stored item would do. The rejection must remove that dependent item.
+    /// </summary>
+    [Fact]
+    public void RejectedAfterStore_InvalidatesItemsStoredInTheMeantime()
+    {
+        using var synchronization = new TestSynchronizationProvider();
+        using var fakes = new FakeCachingServices( _origin, s => s.AddSingleton<ITestSynchronizationProvider>( synchronization ) );
+        using var backend = CreateMemoryBackend( fakes );
+
+        var start = backend.Clock.GetCurrentTime();
+        var stored = synchronization.Arm( MemoryCachingBackend.SyncPoints.ConditionalItemStored );
+        var isStored = true;
+        var store = ConcurrencyTestWorker.Start( "ConditionalStore", () => isStored = backend.SetItem( _innerKey, new CacheItem( "inner-value", [_dependency] ), start ) );
+
+        try
+        {
+            Assert.True( stored.WaitUntilReached( _timeout ), "Precondition: the conditional store did not store its item." );
+
+            backend.InvalidateDependency( _dependency );
+            backend.SetItem( _key, new CacheItem( "outer-value", [_innerKey] ) );
+
+            Assert.True( backend.ContainsItem( _key ), "Precondition: the dependent item was not stored." );
+        }
+        finally
+        {
+            stored.Release();
+        }
+
+        Assert.True( store.Join( _timeout ), "The conditional store did not complete." );
+        Assert.Null( store.Exception );
+        Assert.False( isStored );
+        Assert.False( backend.ContainsItem( _key ), "The item stored from the rejected item was kept." );
+    }
+
+    [Fact]
+    public void Layered_Rejected_InvalidatesLocalDependents()
+    {
+        using var fakes = new FakeCachingServices( _origin );
+        using var layered = CreateLayeredBackend( fakes, out var remote );
+
+        layered.LocalCache.SetItem( _otherKey, new CacheItem( "dependent-value", [_key] ) );
+
+        var start = layered.Clock.GetCurrentTime();
+        remote.InvalidateDependency( _dependency );
+
+        Assert.False( layered.SetItem( _key, new CacheItem( "value", [_dependency] ), start ) );
+        Assert.False( layered.LocalCache.ContainsItem( _otherKey ), "A local item that may have read the rejected local copy was kept." );
+    }
+
+    [Fact]
+    public void TestingBackend_EvaluatesPrecondition()
+    {
+        using var fakes = new FakeCachingServices( _origin );
+        using var backend = new TestingCacheBackend( "test", fakes.ServiceProvider );
+        backend.Initialize();
+
+        var start = backend.Clock.GetCurrentTime();
+        backend.InvalidateDependency( _dependency );
+
+        Assert.False( backend.SetItem( _key, new CacheItem( "value", [_dependency] ), start ) );
+        Assert.False( backend.ContainsItem( _key ) );
+        Assert.Null( backend.LastCachedKey );
+    }
+
+    [Fact]
+    public void ClockFromTimeProvider_WallClockSetBack_KeepsAdvancing()
+    {
+        var timeProvider = new AdjustableTimeProvider( _origin );
+        var clock = CachingBackendClock.FromTimeProvider( timeProvider );
+
+        var beforeSetBack = clock.GetCurrentTime();
+
+        // The wall clock is set back by one hour, and the clock reads its anchor again after more than one minute.
+        timeProvider.Wall -= TimeSpan.FromHours( 1 );
+        timeProvider.AdvanceTimestamp( TimeSpan.FromMinutes( 2 ) );
+        var afterReanchor = clock.GetCurrentTime();
+
+        timeProvider.AdvanceTimestamp( TimeSpan.FromSeconds( 1 ) );
+        var later = clock.GetCurrentTime();
+
+        Assert.Equal( beforeSetBack + TimeSpan.FromMinutes( 2 ), afterReanchor );
+        Assert.Equal( afterReanchor + TimeSpan.FromSeconds( 1 ), later );
+    }
+
+    [Fact]
+    public void ClockFromTimeProvider_WallClockSetForward_FollowsWallClock()
+    {
+        var timeProvider = new AdjustableTimeProvider( _origin );
+        var clock = CachingBackendClock.FromTimeProvider( timeProvider );
+
+        timeProvider.Wall += TimeSpan.FromHours( 1 ) + TimeSpan.FromMinutes( 2 );
+        timeProvider.AdvanceTimestamp( TimeSpan.FromMinutes( 2 ) );
+
+        Assert.Equal( timeProvider.Wall, clock.GetCurrentTime() );
+    }
+
+    /// <summary>
+    /// A <see cref="TimeProvider"/> whose wall clock and high-frequency timestamp are set independently, so that a test can
+    /// set the wall clock back.
+    /// </summary>
+    private sealed class AdjustableTimeProvider : TimeProvider
+    {
+        private long _timestamp;
+
+        public AdjustableTimeProvider( DateTimeOffset wall )
+        {
+            this.Wall = wall;
+        }
+
+        public DateTimeOffset Wall { get; set; }
+
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+        public override DateTimeOffset GetUtcNow() => this.Wall;
+
+        public override long GetTimestamp() => this._timestamp;
+
+        /// <summary>
+        /// Advances the high-frequency timestamp and the wall clock by the same amount.
+        /// </summary>
+        public void AdvanceTimestamp( TimeSpan delta )
+        {
+            this._timestamp += delta.Ticks;
+            this.Wall += delta;
+        }
     }
 
     private static MemoryCachingBackend CreateMemoryBackend( FakeCachingServices fakes, TimeSpan? tombstoneLifetime = null )

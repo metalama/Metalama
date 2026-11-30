@@ -781,6 +781,10 @@ internal partial class MemoryCachingBackend : CachingBackend
     /// replaced, and the <see cref="CachingBackend.ItemRemoved"/> event is raised.
     /// </para>
     /// <para>
+    /// A rejection for an invalidation raises the <see cref="CachingBackend.ItemRemoved"/> event in every case, so that an
+    /// auto-reloaded item is refreshed again. A rejection because the key holds a newer item raises no event.
+    /// </para>
+    /// <para>
     /// An invalidation records the key before it removes the items, and the item registers its dependencies before it is
     /// stored. An invalidation that the second reading does not see therefore starts its removal after the item is stored
     /// and registered, and removes it.
@@ -807,6 +811,10 @@ internal partial class MemoryCachingBackend : CachingBackend
 
         if ( this._tombstones.IsInvalidatedSince( key, dependencies, since ) )
         {
+            // The event is raised although no item is removed, because the value of the key has been invalidated: it
+            // starts another refresh of an auto-reloaded item.
+            this.OnItemRemoved( key, CacheItemRemovedReason.Invalidated, this.Id );
+
             return false;
         }
 
@@ -814,24 +822,55 @@ internal partial class MemoryCachingBackend : CachingBackend
 
         if ( storedItem == null )
         {
-            // The key holds an item whose computation started later, or the cache did not keep the item.
+            // The key holds an item whose computation started later, or the cache did not keep the item. No other refresh
+            // is needed.
             return false;
         }
 
+        this.SyncPoint( SyncPoints.ConditionalItemStored );
+
         if ( this._tombstones.IsInvalidatedSince( key, dependencies, since ) )
         {
-            // The key is recorded as invalidated, so that a computation that has read the rejected item is rejected too.
-            this._tombstones.Record( key, this.Clock.GetCurrentTime() );
-
-            if ( this.RemoveItemImpl( key, expectedItem: storedItem ) )
-            {
-                this.OnItemRemoved( key, CacheItemRemovedReason.Invalidated, this.Id );
-            }
+            this.RollBackConditionalItem( key, storedItem );
 
             return false;
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Invalidates the items that depend, directly or transitively, on a key whose item has been rejected by another layer,
+    /// but not the item of the key itself.
+    /// </summary>
+    /// <param name="key">The key of the rejected item.</param>
+    internal void InvalidateDependentsOfRejectedKey( string key )
+        => this.InvalidateDependents( key, null, null, new HashSet<string>( StringComparer.Ordinal ) { key }, key );
+
+    /// <summary>
+    /// Removes an item that a conditional store has stored and then rejected, and the items that have read it in the
+    /// meantime.
+    /// </summary>
+    /// <remarks>
+    /// The key is recorded as invalidated first, so that a computation that has read the rejected item and has not stored
+    /// its own item yet is rejected. The items that depend on the key, directly or transitively, are invalidated because
+    /// they may have been computed from the rejected item. The key itself is excluded from that invalidation, so that a
+    /// value that a concurrent store has put in place of the rejected item is kept.
+    /// </remarks>
+    /// <param name="key">The key of the rejected item.</param>
+    /// <param name="storedItem">The entry that the conditional store has stored.</param>
+    private void RollBackConditionalItem( string key, MemoryCacheItem storedItem )
+    {
+        this._tombstones.Record( key, this.Clock.GetCurrentTime() );
+
+        var isRemoved = this.RemoveItemImpl( key, expectedItem: storedItem );
+
+        this.InvalidateDependentsOfRejectedKey( key );
+
+        if ( isRemoved )
+        {
+            this.OnItemRemoved( key, CacheItemRemovedReason.Invalidated, this.Id );
+        }
     }
 
     /// <summary>

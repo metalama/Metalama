@@ -114,6 +114,45 @@ namespace Metalama.Patterns.Caching.TestHelpers
             this.ItemSet?.Invoke( this, new CacheItemSetEventArgs( key, item, null ) );
         }
 
+        protected override bool SetItemCore( string key, CacheItem item, DateTimeOffset ifUnmodifiedSince )
+        {
+            ++this._actualSetCount;
+
+            var isStored = this._backend.SetItem( key, item, ifUnmodifiedSince );
+
+            if ( isStored )
+            {
+                this.LastCachedItem = item;
+                this.LastCachedKey = key;
+                this.ItemSet?.Invoke( this, new CacheItemSetEventArgs( key, item, null ) );
+            }
+
+            return isStored;
+        }
+
+        protected override async ValueTask<bool> SetItemAsyncCore(
+            string key,
+            CacheItem item,
+            DateTimeOffset ifUnmodifiedSince,
+            CancellationToken cancellationToken )
+        {
+            ++this._actualSetCount;
+
+            var isStored = await this._backend.SetItemAsync( key, item, ifUnmodifiedSince, cancellationToken );
+
+            if ( isStored )
+            {
+                this.LastCachedItem = item;
+                this.LastCachedKey = key;
+                this.ItemSet?.Invoke( this, new CacheItemSetEventArgs( key, item, null ) );
+            }
+
+            return isStored;
+        }
+
+        // The conditional stores compare times read from the clock of the wrapped backend.
+        protected override CachingBackendClock CreateClock() => this._backend.Clock;
+
         protected override bool ContainsItemCore( string key )
         {
             ++this._actualContainsKeyCount;

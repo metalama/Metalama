@@ -220,6 +220,7 @@ public sealed partial class CachingFrontendInvalidationRaceTests : BaseCachingTe
             Assert.Fail( "The refresh did not complete after its computation was released." );
         }
 
+        var computationCountBeforeSecondCall = source.ComputationCount;
         var secondResult = source.GetVersionWithAutoReload();
 
         this.TestOutputHelper.WriteLine( $"Second call: {secondResult}. Number of computations: {source.ComputationCount}." );
@@ -229,6 +230,13 @@ public sealed partial class CachingFrontendInvalidationRaceTests : BaseCachingTe
             secondResult,
             "The second call did not return version 3 of the data. The refresh stored the value that it computed from version 2 "
             + "after the invalidation that ran during its computation, and no further refresh was started." );
+
+        // The rejection of the refresh must start another refresh, which caches version 3 before the second call, so that the
+        // second call is a cache hit.
+        AssertValue(
+            computationCountBeforeSecondCall,
+            source.ComputationCount,
+            "The second call computed the value. The rejected refresh did not start another refresh that cached version 3." );
     }
 
     /// <summary>

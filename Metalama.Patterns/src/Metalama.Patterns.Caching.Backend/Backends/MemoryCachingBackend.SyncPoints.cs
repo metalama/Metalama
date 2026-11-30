@@ -46,6 +46,12 @@ namespace Metalama.Patterns.Caching.Backends
             /// Reached by a clearing before it removes any item.
             /// </summary>
             public const string ClearRequested = "MemoryCachingBackend.ClearCore:ClearRequested";
+
+            /// <summary>
+            /// Reached by a conditional store after it has stored the item and before it checks the invalidation records
+            /// again.
+            /// </summary>
+            public const string ConditionalItemStored = "MemoryCachingBackend.SetItemCore:ConditionalItemStored";
         }
     }
 }
