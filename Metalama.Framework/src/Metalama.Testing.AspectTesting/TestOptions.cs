@@ -302,6 +302,15 @@ public class TestOptions
     public ImmutableDictionary<string, string> LanguageFeatures { get; set; } = ImmutableDictionary<string, string>.Empty;
 
     /// <summary>
+    /// Gets or sets the list of C# language features that the dependencies of the test should be compiled with.
+    /// To set this option in a test, add this comment to your test file: <c>// @DependencyLanguageFeature(feature)</c> or <c>// @DependencyLanguageFeature(feature=value)</c>.
+    /// </summary>
+    /// <remarks>
+    /// The features set with <see cref="LanguageFeatures"/> are not added to the dependencies.
+    /// </remarks>
+    public ImmutableDictionary<string, string> DependencyLanguageFeatures { get; set; } = ImmutableDictionary<string, string>.Empty;
+
+    /// <summary>
     /// Gets or sets a value indicating whether an error should be reported if the compilation uses aspects that
     /// are not explicitly ordered.
     /// To enable this option in a test, add this comment to your test file: <c>// @RequireOrderedAspects</c>. 
@@ -798,6 +807,22 @@ public class TestOptions
                         else
                         {
                             this.LanguageFeatures = this.LanguageFeatures.SetItem( parts[0], parts[1] );
+                        }
+                    }
+
+                    break;
+
+                case "DependencyLanguageFeature":
+                    {
+                        var parts = optionArg.Split( '=' );
+
+                        if ( parts.Length == 1 )
+                        {
+                            this.DependencyLanguageFeatures = this.DependencyLanguageFeatures.SetItem( parts[0], "" );
+                        }
+                        else
+                        {
+                            this.DependencyLanguageFeatures = this.DependencyLanguageFeatures.SetItem( parts[0], parts[1] );
                         }
                     }
 

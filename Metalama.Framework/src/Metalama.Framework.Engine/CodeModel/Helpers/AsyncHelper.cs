@@ -9,6 +9,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 
@@ -16,12 +17,31 @@ namespace Metalama.Framework.Engine.CodeModel.Helpers
 {
     internal static class AsyncHelper
     {
+        /// <summary>
+        /// The <c>MethodImplAttributes.Async</c> flag, which the compiler emits on a method compiled with runtime-async.
+        /// </summary>
+        /// <remarks>
+        /// This value is not defined in the <see cref="MethodImplAttributes"/> enumeration of the target frameworks of this assembly.
+        /// </remarks>
+        private const MethodImplAttributes _runtimeAsyncMethodImplAttribute = (MethodImplAttributes) 0x2000;
+
+        /// <summary>
+        /// Determines whether a method is <c>async</c>, including when the method is loaded from a referenced assembly.
+        /// </summary>
+        /// <remarks>
+        /// The <see cref="IMethodSymbol.IsAsync"/> property is always <c>false</c> for a method loaded from metadata, because metadata does not
+        /// store the <c>async</c> modifier. For such a method, the compiler leaves one of two marks. A method compiled into a state machine has
+        /// an <see cref="AsyncStateMachineAttribute"/> or an <see cref="AsyncIteratorStateMachineAttribute"/>. A method compiled with runtime-async
+        /// (the <c>runtime-async=on</c> feature) has no such attribute and has the <c>MethodImplAttributes.Async</c> flag instead.
+        /// </remarks>
         public static bool IsAsyncSafe( this IMethodSymbol method )
             => method.MetadataToken == 0
                 ? method.IsAsync
-                : method.GetAttributes()
-                    .Any(
-                        a => a.AttributeConstructor?.ContainingType.Name is nameof(AsyncStateMachineAttribute) or nameof(AsyncIteratorStateMachineAttribute) );
+                : (method.MethodImplementationFlags & _runtimeAsyncMethodImplAttribute) != 0
+                  || method.GetAttributes()
+                      .Any(
+                          a => a.AttributeConstructor?.ContainingType.Name is nameof(AsyncStateMachineAttribute)
+                              or nameof(AsyncIteratorStateMachineAttribute) );
 
         public static AsyncInfo GetAsyncInfoImpl( this IMethod method )
         {
