@@ -1000,14 +1000,19 @@ public sealed partial class DesignTimeAspectPipeline : BaseDesignTimeAspectPipel
                     if ( this.Status != DesignTimeAspectPipelineStatus.Paused )
                     {
                         PartialCompilation partialCompilation;
+                        ImmutableArray<string> removedSyntaxTreePaths;
 
                         if ( this.Status == DesignTimeAspectPipelineStatus.Default )
                         {
                             partialCompilation = PartialCompilation.CreateComplete( compilationToAnalyze! );
+                            removedSyntaxTreePaths = ImmutableArray<string>.Empty;
                         }
                         else
                         {
                             var dirtySyntaxTrees = this.GetDirtySyntaxTrees( compilationToAnalyze! );
+
+                            // The removed trees must be read before the execution, which discards their results.
+                            removedSyntaxTreePaths = this.GetRemovedSyntaxTreePaths( compilationToAnalyze! );
 
                             // Even if there is no dirty syntax tree, we may need to update the cache, e.g. because of removed trees.
                             partialCompilation = PartialCompilation.CreatePartial( compilationToAnalyze!, dirtySyntaxTrees );
@@ -1035,13 +1040,7 @@ public sealed partial class DesignTimeAspectPipeline : BaseDesignTimeAspectPipel
                             return compilationResult;
                         }
 
-                        // Publish a change notification.
-                        var notification = new CompilationResultChangedEventData(
-                            this.ProjectKey,
-                            partialCompilation.IsPartial,
-                            partialCompilation.IsPartial ? partialCompilation.SyntaxTreeCollection.SelectAsImmutableArray( t => t.FilePath ) : default );
-
-                        this._eventHub?.PublishCompilationResultChangedNotification( notification );
+                        this.PublishCompilationResultChangedNotification( partialCompilation, removedSyntaxTreePaths );
 
                         // Return the result from the cache.
                         compilationResult = new DesignTimeAspectPipelineResultAndState(
@@ -1107,6 +1106,70 @@ public sealed partial class DesignTimeAspectPipeline : BaseDesignTimeAspectPipel
 
             throw;
         }
+    }
+
+    /// <summary>
+    /// Gets the paths of the documents that have an invalidated result in the cache but no syntax tree in a given
+    /// compilation, that is, the documents that have been removed from the project since the last execution of the pipeline.
+    /// </summary>
+    private ImmutableArray<string> GetRemovedSyntaxTreePaths( Compilation compilation )
+    {
+        var syntaxTrees = compilation.GetIndexedSyntaxTrees();
+
+        return this._currentState.PipelineResult.InvalidatedDocumentKeys
+            .Where( documentKey => !syntaxTrees.ContainsKey( documentKey ) )
+            .Select( documentKey => documentKey.Path )
+            .ToImmutableArray();
+    }
+
+    /// <summary>
+    /// Publishes a <see cref="CompilationResultChangedEventData"/> notification after an execution of the pipeline,
+    /// unless the execution has not changed the result.
+    /// </summary>
+    /// <param name="partialCompilation">The compilation that has been processed by the pipeline.</param>
+    /// <param name="removedSyntaxTreePaths">The paths of the documents that have been removed from the project before this execution.</param>
+    /// <remarks>
+    /// <para>
+    /// Roslyn creates a new <see cref="Compilation"/> instance for each run of the analyzers, even when no document has
+    /// changed. Such an instance is not in the result cache, so the pipeline executes on a partial compilation that has
+    /// no syntax tree. The result of this execution is the same as the previous one. A notification would cause every
+    /// subscriber to refresh without a reason. See issue #2440.
+    /// </para>
+    /// <para>
+    /// The paths of the removed documents are reported together with the paths of the processed syntax trees. A
+    /// subscriber can therefore distinguish the removal of a document from the absence of change.
+    /// </para>
+    /// </remarks>
+    private void PublishCompilationResultChangedNotification( PartialCompilation partialCompilation, ImmutableArray<string> removedSyntaxTreePaths )
+    {
+        if ( this._eventHub == null )
+        {
+            return;
+        }
+
+        CompilationResultChangedEventData notification;
+
+        if ( !partialCompilation.IsPartial )
+        {
+            notification = new CompilationResultChangedEventData( this.ProjectKey, false, default );
+        }
+        else if ( partialCompilation.SyntaxTreeCollection.Count == 0 && removedSyntaxTreePaths.IsEmpty )
+        {
+            this.Logger.Trace?.Log(
+                $"DesignTimeAspectPipeline.ExecuteAsync('{this.ProjectKey}', CompilationId = {DebuggingHelper.GetObjectId( partialCompilation.Compilation )}): "
+                + "no change notification is published because no syntax tree has changed." );
+
+            return;
+        }
+        else
+        {
+            notification = new CompilationResultChangedEventData(
+                this.ProjectKey,
+                true,
+                partialCompilation.SyntaxTreeCollection.Select( t => t.FilePath ).Concat( removedSyntaxTreePaths ).ToImmutableArray() );
+        }
+
+        this._eventHub.PublishCompilationResultChangedNotification( notification );
     }
 
     private List<SyntaxTree> GetDirtySyntaxTrees( Compilation compilation )

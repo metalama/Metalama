@@ -30,5 +30,10 @@ public interface ICompilationResultChangedEvent : IDesignTimeNotificationEvent
     /// Gets the file paths of syntax trees affected by the change. When <see cref="IsPartialCompilation"/> is <c>false</c>,
     /// this array may be empty and subscribers should treat the whole project as invalidated.
     /// </summary>
+    /// <remarks>
+    /// When <see cref="IsPartialCompilation"/> is <c>true</c>, the array contains the paths of the syntax trees that were
+    /// analyzed again and the paths of the documents that were removed from the project. Earlier versions of Metalama
+    /// also raise the event with an empty array when nothing has changed. Subscribers can ignore such an event.
+    /// </remarks>
     string[] SyntaxTreePaths { get; }
 }

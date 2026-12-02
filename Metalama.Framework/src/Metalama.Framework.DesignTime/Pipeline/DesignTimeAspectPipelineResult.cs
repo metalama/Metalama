@@ -68,6 +68,16 @@ public sealed partial class DesignTimeAspectPipelineResult
     /// </summary>
     private readonly ImmutableDictionary<DocumentKey, SyntaxTreePipelineResult> _invalidSyntaxTreeResults = _emptySyntaxTreeResults;
 
+    /// <summary>
+    /// Gets the keys of the documents whose results have been invalidated and have not yet been replaced by a new
+    /// execution of the pipeline.
+    /// </summary>
+    /// <remarks>
+    /// A document whose key is in this collection and whose syntax tree is no longer in the compilation has been removed
+    /// from the project. The next call to <see cref="Update"/> removes its results.
+    /// </remarks>
+    internal IEnumerable<DocumentKey> InvalidatedDocumentKeys => this._invalidSyntaxTreeResults.Keys;
+
     private readonly ImmutableDictionaryOfHashSet<string, InheritableAspectInstance> _inheritableAspects = _emptyInheritableAspects;
 
     /// <summary>
