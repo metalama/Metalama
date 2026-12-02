@@ -487,6 +487,11 @@ internal abstract partial class BaseTestRunner
                     dependencyParseOptions = dependencyParseOptions.WithLanguageVersion( testInput.Options.DependencyLanguageVersion.Value );
                 }
 
+                if ( testInput.Options.DependencyLanguageFeatures.Count > 0 )
+                {
+                    dependencyParseOptions = dependencyParseOptions.WithFeatures( testInput.Options.DependencyLanguageFeatures );
+                }
+
                 var dependencyProject = emptyProject.WithParseOptions( dependencyParseOptions );
 
                 if ( testInput.Options.SkipAddingSystemFiles != true )

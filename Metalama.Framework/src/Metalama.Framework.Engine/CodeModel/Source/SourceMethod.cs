@@ -20,7 +20,6 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using MethodInvoker = Metalama.Framework.Engine.CodeModel.Invokers.MethodInvoker;
 using RoslynMethodKind = Microsoft.CodeAnalysis.MethodKind;
 
@@ -130,11 +129,7 @@ internal sealed class SourceMethod : SourceMethodBase, IMethodImpl
     protected override IRef<IMember> ToMemberRef() => this.Ref;
 
     [Memo]
-    public override bool IsAsync
-        => this.MethodSymbol.MetadataToken == 0
-            ? this.MethodSymbol.IsAsync
-            : this.MethodSymbol.GetAttributes()
-                .Any( a => a.AttributeConstructor?.ContainingType.Name is nameof(AsyncStateMachineAttribute) or nameof(AsyncIteratorStateMachineAttribute) );
+    public override bool IsAsync => this.MethodSymbol.IsAsyncSafe();
 
     public IMethod? OverriddenMethod
     {
