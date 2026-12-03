@@ -2,7 +2,7 @@
   <PropertyGroup>
     <BackstageVersion Condition="'$(BackstageVersion)' == ''">2027.0.11-preview</BackstageVersion>
     <MetalamaCompilerVersion Condition="'$(MetalamaCompilerVersion)' == ''">2027.0.7-preview</MetalamaCompilerVersion>
-    <MetalamaReleaseVersion>2027.0.10-preview</MetalamaReleaseVersion>
-    <MetalamaReleaseMainVersion>2027.0.10</MetalamaReleaseMainVersion>
+    <MetalamaReleaseVersion>2027.0.11-preview</MetalamaReleaseVersion>
+    <MetalamaReleaseMainVersion>2027.0.11</MetalamaReleaseMainVersion>
   </PropertyGroup>
 </Project>
