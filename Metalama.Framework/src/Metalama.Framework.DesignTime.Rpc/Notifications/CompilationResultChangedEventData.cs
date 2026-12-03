@@ -25,6 +25,10 @@ public sealed class CompilationResultChangedEventData : RpcEventData
     /// <summary>
     /// Gets the paths of the syntax trees that were affected by the compilation change.
     /// </summary>
+    /// <remarks>
+    /// For a partial compilation, this includes the paths of the syntax trees that were analyzed again and the paths
+    /// of the documents that were removed from the project. A partial compilation with no path is not published.
+    /// </remarks>
     public ImmutableArray<string> SyntaxTreePaths { get; }
 
     /// <summary>
