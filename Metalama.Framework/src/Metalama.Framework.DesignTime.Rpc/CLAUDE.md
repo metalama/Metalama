@@ -57,6 +57,8 @@ RpcClient (abstract)
 protected void ExecuteBackgroundTask( Func<CancellationToken, Task> action, string description, bool registerTask = true )
 ```
 
+The task is registered before its body starts: the body can signal other threads (for example through a test sync point), and these threads must find the task when they call `WhenBackgroundTasksCompletedAsync` (#2442).
+
 **Important**: `WhenBackgroundTasksCompletedAsync` loops until all tasks complete, including tasks scheduled during completion of other tasks:
 
 ```csharp

@@ -174,45 +174,42 @@ public abstract class BaseEndpoint : IDisposable
 
         this.Logger.Trace?.Log( $"Scheduling background task {taskId}: '{description}'." );
 
-        var backgroundTaskWillBeRemoved = true;
-
-        var task = Task.Run(
-            async () =>
-            {
-                try
-                {
-                    await action( this.DisposeCancellationToken );
-                    this.Logger.Trace?.Log( $"Background task {taskId} has completed." );
-                }
-                catch ( Exception e ) when ( this.ExceptionHandler != null )
-                {
-                    this.Logger.LogException( e );
-                    this.ExceptionHandler?.OnException( e, this.Logger, this.DisposeCancellationToken.IsCancellationRequested );
-                }
-                finally
-                {
-                    if ( registerTask )
-                    {
-                        lock ( this._backgroundTasks )
-                        {
-                            this._backgroundTasks.TryRemove( taskId, out _ );
-                            backgroundTaskWillBeRemoved = false;
-                        }
-                    }
-                }
-            },
-            this.DisposeCancellationToken );
+        // The task is created without being started, so that it can be registered before its body runs. Otherwise, the body could
+        // signal other threads, which could then call WhenBackgroundTasksCompletedAsync before the task is registered.
+        var startTask = new Task<Task>( RunAsync );
+        var task = startTask.Unwrap();
 
         if ( registerTask )
         {
-            // Always add the task first. The finally block will remove it when complete.
-            // We must not check IsCompleted here because the task may complete between
-            // Task.Run and this point, causing WhenBackgroundTasksCompletedAsync to miss it.
-            lock ( this._backgroundTasks )
+            this._backgroundTasks.TryAdd( taskId, (task, description) );
+        }
+
+        startTask.Start( TaskScheduler.Default );
+
+        async Task RunAsync()
+        {
+            try
             {
-                if ( backgroundTaskWillBeRemoved )
+                // The task always starts, so that the finally block removes the registration. When the endpoint is disposed
+                // before the task starts, the action is skipped.
+                if ( this.DisposeCancellationToken.IsCancellationRequested )
                 {
-                    this._backgroundTasks.TryAdd( taskId, (task, description) );
+                    return;
+                }
+
+                await action( this.DisposeCancellationToken );
+                this.Logger.Trace?.Log( $"Background task {taskId} has completed." );
+            }
+            catch ( Exception e ) when ( this.ExceptionHandler != null )
+            {
+                this.Logger.LogException( e );
+                this.ExceptionHandler?.OnException( e, this.Logger, this.DisposeCancellationToken.IsCancellationRequested );
+            }
+            finally
+            {
+                if ( registerTask )
+                {
+                    this._backgroundTasks.TryRemove( taskId, out _ );
                 }
             }
         }
