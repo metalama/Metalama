@@ -186,6 +186,9 @@ public abstract class BaseEndpoint : IDisposable
 
         startTask.Start( TaskScheduler.Default );
 
+        // Test synchronization point: suspends the scheduling thread after the task has started. No-op in production (TestSyncProvider is null).
+        this.TestSyncProvider?.SyncPoint( $"BaseEndpoint.AfterBackgroundTaskStarted:{description}", this.DisposeCancellationToken );
+
         async Task RunAsync()
         {
             try
