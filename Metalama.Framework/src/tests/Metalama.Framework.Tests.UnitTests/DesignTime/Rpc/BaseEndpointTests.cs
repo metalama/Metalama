@@ -212,6 +212,38 @@ public sealed partial class BaseEndpointTests : RpcUnitTestClass
     }
 
     /// <summary>
+    /// Tests that a task scheduled after the endpoint is disposed skips its action and is removed from tracking,
+    /// so that WhenBackgroundTasksCompletedAsync completes (#2442).
+    /// </summary>
+    [Fact]
+    public async Task ExecuteBackgroundTask_ScheduledAfterDispose_ActionSkippedAndNotTracked()
+    {
+        using var testContext = this.CreateRpcTestContext();
+
+        var pipeName = $"{nameof(BaseEndpointTests)}_{Guid.NewGuid()}";
+
+        var endpoint = new TestServerEndpoint( testContext.ServiceProvider, pipeName );
+
+        endpoint.Dispose();
+
+        var actionExecuted = false;
+
+        endpoint.ExecuteBackgroundTaskForTest(
+            _ =>
+            {
+                actionExecuted = true;
+
+                return Task.CompletedTask;
+            },
+            "TaskAfterDispose" );
+
+        // A retained registration would make this call hang until the test timeout, or throw if the task is cancelled.
+        await endpoint.WhenBackgroundTasksCompletedAsync( testContext.CancellationToken );
+
+        Assert.False( actionExecuted, "The action should be skipped when the endpoint is disposed." );
+    }
+
+    /// <summary>
     /// Tests that multiple concurrent tasks are all tracked and WhenBackgroundTasksCompletedAsync waits for all.
     /// </summary>
     [Fact]
