@@ -908,6 +908,42 @@ public sealed class AspectDatabaseTests( ITestOutputHelper testOutputHelper ) : 
     }
 
     /// <summary>
+    /// Verifies that an exception thrown while the pipeline is created is reported and not passed to the caller, because the caller
+    /// is the remote procedure call endpoint used by Aspect Explorer. See issue #2444.
+    /// </summary>
+    [Fact]
+    public async Task ExceptionDuringPipelineCreation_ReturnsEmptyResult()
+    {
+        const string code = "class Aspect : Metalama.Framework.Aspects.TypeAspect { }";
+
+        using var testContext = this.CreateTestContext();
+        testContext.ExpectsReportedExceptions = true;
+        using var factory = CreateFactory( testContext, new ThrowingOnPipelineCreationProjectOptions( testContext.ProjectOptions ) );
+
+        var workspaceProvider = factory.ServiceProvider.GetRequiredService<TestWorkspaceProvider>();
+        var projectKey = workspaceProvider.AddOrUpdateProject( testContext, "project", new Dictionary<string, string> { ["code.cs"] = code } );
+
+        var aspectDatabase = new AspectDatabase( factory.ServiceProvider );
+
+        Assert.False( await aspectDatabase.HasValidConfigurationAsync( projectKey, testContext.CancellationToken ) );
+        Assert.Empty( await aspectDatabase.GetAspectClassesAsync( projectKey, testContext.CancellationToken ) );
+
+        Assert.Empty(
+            await aspectDatabase.GetAspectInstancesAsync( projectKey, "project", new SerializableTypeId( "Y:global::Aspect" ), testContext.CancellationToken ) );
+
+        // Each of the three calls reports the exception once.
+        Assert.Equal( 3, testContext.ReportedTelemetryExceptions.Count( e => e.Exception.Message == "Simulated pipeline creation failure." ) );
+    }
+
+    /// <summary>
+    /// Project options that throw when the pipeline factory reads them to create a pipeline.
+    /// </summary>
+    private sealed class ThrowingOnPipelineCreationProjectOptions( IProjectOptions wrapped ) : ProjectOptionsWrapper( wrapped )
+    {
+        public override bool IsFrameworkEnabled => throw new InvalidOperationException( "Simulated pipeline creation failure." );
+    }
+
+    /// <summary>
     /// Project options that report that the MSBuild properties of the project are not available.
     /// </summary>
     private sealed class MissingBuildPropertiesProjectOptions( IProjectOptions wrapped ) : ProjectOptionsWrapper( wrapped )

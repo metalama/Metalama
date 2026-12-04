@@ -62,7 +62,20 @@ internal sealed class AspectDatabase : IGlobalService
             return null;
         }
 
-        var pipeline = this._pipelineFactory.GetOrCreatePipeline( project, cancellationToken.ToTestable() );
+        DesignTimeAspectPipeline? pipeline;
+
+        try
+        {
+            pipeline = this._pipelineFactory.GetOrCreatePipeline( project, cancellationToken.ToTestable() );
+        }
+        catch ( Exception e ) when ( DesignTimeExceptionHandler.MustHandle( e ) )
+        {
+            // The pipeline factory throws, for instance, when two projects have the same project key. The exception is not passed
+            // to the RPC caller, because StreamJsonRpc would throw it in the user process.
+            this._exceptionHandler.ReportException( e, project, this._logger );
+
+            return null;
+        }
 
         if ( pipeline == null )
         {
