@@ -41,6 +41,17 @@ public interface IProjectOptions : IProjectService, IEquatable<IProjectOptions>
     bool IsFrameworkEnabled { get; }
 
     /// <summary>
+    /// Gets a value indicating whether the MSBuild properties that Metalama exports to the compiler are available.
+    /// </summary>
+    /// <remarks>
+    /// The value is <c>false</c> when the compiler receives none of the properties defined in
+    /// <c>Metalama.CompilerVisibleProperties.props</c>. In the IDE, this happens when the <c>GeneratedMSBuildEditorConfig.editorconfig</c>
+    /// file of the project is missing, for instance after the <c>obj</c> directory has been deleted and before the next design-time build.
+    /// The project cannot be processed in this state, because the options that it needs, such as the SDK version, are unknown.
+    /// </remarks>
+    bool AreBuildPropertiesAvailable { get; }
+
+    /// <summary>
     /// Gets a value indicating how the output syntax trees must be formatted.
     /// </summary>
     CodeFormattingOptions CodeFormattingOptions { get; }

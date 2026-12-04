@@ -22,6 +22,30 @@ public sealed class MSBuildProjectOptionsTests
         Assert.Null( options.SourceGeneratorTouchFile );
     }
 
+    /// <summary>
+    /// Verifies that the options report missing build properties when the compiler receives no MSBuild property. See issue #2444.
+    /// </summary>
+    [Fact]
+    public void NoProperty_BuildPropertiesAreNotAvailable()
+    {
+        var options = new TestableMSBuildProjectOptions( new DictionaryOptionsSource( new Dictionary<string, string>() ) );
+
+        Assert.False( options.AreBuildPropertiesAvailable );
+    }
+
+    /// <summary>
+    /// Verifies that the options report available build properties when the compiler receives the <c>AssemblyName</c> property.
+    /// </summary>
+    [Fact]
+    public void AssemblyName_BuildPropertiesAreAvailable()
+    {
+        var source = new DictionaryOptionsSource( new Dictionary<string, string> { [MSBuildPropertyNames.AssemblyName] = "MyProject" } );
+
+        var options = new TestableMSBuildProjectOptions( source );
+
+        Assert.True( options.AreBuildPropertiesAvailable );
+    }
+
     [Fact]
     public void EmptyBuildTouchFile_ReturnsNull()
     {

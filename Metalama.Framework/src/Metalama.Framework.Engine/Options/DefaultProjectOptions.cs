@@ -26,6 +26,8 @@ public class DefaultProjectOptions : IProjectOptions
 
     public virtual bool IsFrameworkEnabled => true;
 
+    public virtual bool AreBuildPropertiesAvailable => true;
+
     public virtual CodeFormattingOptions CodeFormattingOptions => CodeFormattingOptions.Default;
 
     public virtual bool WriteHtml => false;

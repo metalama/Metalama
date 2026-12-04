@@ -2,17 +2,21 @@
 // SharpCrafters s.r.o. licenses this file to you under either the MIT license or a proprietary license, depending on the repository from which it was obtained.
 // Refer to LICENSE.md in the repository root for complete details.
 
+using Metalama.Compiler;
 using Metalama.Framework.Code;
 using Metalama.Framework.DesignTime.AspectExplorer;
 using Metalama.Framework.DesignTime.Pipeline;
 using Metalama.Framework.Engine;
 using Metalama.Framework.Engine.CodeModel;
+using Metalama.Framework.Engine.Options;
 using Metalama.Framework.Engine.Pipeline.DesignTime;
 using Metalama.Framework.Engine.Services;
 using Metalama.Framework.Tests.UnitTestHelpers.MemoryLeaks;
 using Metalama.Framework.Tests.UnitTestHelpers.Mocks;
 using Metalama.Framework.Tests.UnitTestHelpers.TestClasses;
+using Metalama.Testing.UnitTesting;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Collections.Generic;
@@ -843,5 +847,124 @@ public sealed class AspectDatabaseTests( ITestOutputHelper testOutputHelper ) : 
 
         // DerivedAspect should inherit HideFromAspectExplorer from HiddenBaseAspect and NOT appear.
         AssertAspectClasses( ["Y:global::VisibleAspect"], aspectClasses );
+    }
+
+    /// <summary>
+    /// Creates a pipeline factory whose project options factory returns <paramref name="projectOptions"/> for every project.
+    /// </summary>
+    private static TestDesignTimeAspectPipelineFactory CreateFactory( MetalamaTestContext testContext, IProjectOptions projectOptions )
+    {
+        var serviceProvider = (GlobalServiceProvider) testContext.ServiceProvider.Global.Underlying
+            .WithService( new FixedProjectOptionsFactory( projectOptions ), allowOverride: true );
+
+        return new TestDesignTimeAspectPipelineFactory( testContext, serviceProvider );
+    }
+
+    /// <summary>
+    /// Verifies that no pipeline is created, and that no exception is thrown, for a project whose MSBuild properties did not reach the
+    /// compiler. See issue #2444.
+    /// </summary>
+    [Fact]
+    public async Task MissingBuildProperties_ReturnsEmptyResult()
+    {
+        const string code = "class Aspect : Metalama.Framework.Aspects.TypeAspect { }";
+
+        using var testContext = this.CreateTestContext();
+        using var factory = CreateFactory( testContext, new MissingBuildPropertiesProjectOptions( testContext.ProjectOptions ) );
+
+        var workspaceProvider = factory.ServiceProvider.GetRequiredService<TestWorkspaceProvider>();
+        var projectKey = workspaceProvider.AddOrUpdateProject( testContext, "project", new Dictionary<string, string> { ["code.cs"] = code } );
+
+        var aspectDatabase = new AspectDatabase( factory.ServiceProvider );
+
+        Assert.False( await aspectDatabase.HasValidConfigurationAsync( projectKey, testContext.CancellationToken ) );
+        Assert.Empty( await aspectDatabase.GetAspectClassesAsync( projectKey, testContext.CancellationToken ) );
+        Assert.Null( factory.GetOrCreatePipeline( workspaceProvider.GetProject( "project" ), testContext.CancellationToken ) );
+    }
+
+    /// <summary>
+    /// Verifies that an exception thrown while the pipeline is configured is reported and not passed to the caller, because the caller
+    /// is the remote procedure call endpoint used by Aspect Explorer. See issue #2444.
+    /// </summary>
+    [Fact]
+    public async Task ExceptionDuringConfiguration_ReturnsEmptyResult()
+    {
+        const string code = "class Aspect : Metalama.Framework.Aspects.TypeAspect { }";
+
+        using var testContext = this.CreateTestContext();
+        testContext.ExpectsReportedExceptions = true;
+        using var factory = CreateFactory( testContext, new ThrowingProjectOptions( testContext.ProjectOptions ) );
+
+        var workspaceProvider = factory.ServiceProvider.GetRequiredService<TestWorkspaceProvider>();
+        var projectKey = workspaceProvider.AddOrUpdateProject( testContext, "project", new Dictionary<string, string> { ["code.cs"] = code } );
+
+        var aspectDatabase = new AspectDatabase( factory.ServiceProvider );
+
+        Assert.False( await aspectDatabase.HasValidConfigurationAsync( projectKey, testContext.CancellationToken ) );
+        Assert.Empty( await aspectDatabase.GetAspectClassesAsync( projectKey, testContext.CancellationToken ) );
+
+        // Each of the two calls reports the exception once.
+        Assert.Equal( 2, testContext.ReportedTelemetryExceptions.Count( e => e.Exception.Message == "Simulated configuration failure." ) );
+    }
+
+    /// <summary>
+    /// Verifies that an exception thrown while the pipeline is created is reported and not passed to the caller, because the caller
+    /// is the remote procedure call endpoint used by Aspect Explorer. See issue #2444.
+    /// </summary>
+    [Fact]
+    public async Task ExceptionDuringPipelineCreation_ReturnsEmptyResult()
+    {
+        const string code = "class Aspect : Metalama.Framework.Aspects.TypeAspect { }";
+
+        using var testContext = this.CreateTestContext();
+        testContext.ExpectsReportedExceptions = true;
+        using var factory = CreateFactory( testContext, new ThrowingOnPipelineCreationProjectOptions( testContext.ProjectOptions ) );
+
+        var workspaceProvider = factory.ServiceProvider.GetRequiredService<TestWorkspaceProvider>();
+        var projectKey = workspaceProvider.AddOrUpdateProject( testContext, "project", new Dictionary<string, string> { ["code.cs"] = code } );
+
+        var aspectDatabase = new AspectDatabase( factory.ServiceProvider );
+
+        Assert.False( await aspectDatabase.HasValidConfigurationAsync( projectKey, testContext.CancellationToken ) );
+        Assert.Empty( await aspectDatabase.GetAspectClassesAsync( projectKey, testContext.CancellationToken ) );
+
+        Assert.Empty(
+            await aspectDatabase.GetAspectInstancesAsync( projectKey, "project", new SerializableTypeId( "Y:global::Aspect" ), testContext.CancellationToken ) );
+
+        // Each of the three calls reports the exception once.
+        Assert.Equal( 3, testContext.ReportedTelemetryExceptions.Count( e => e.Exception.Message == "Simulated pipeline creation failure." ) );
+    }
+
+    /// <summary>
+    /// Project options that throw when the pipeline factory reads them to create a pipeline.
+    /// </summary>
+    private sealed class ThrowingOnPipelineCreationProjectOptions( IProjectOptions wrapped ) : ProjectOptionsWrapper( wrapped )
+    {
+        public override bool IsFrameworkEnabled => throw new InvalidOperationException( "Simulated pipeline creation failure." );
+    }
+
+    /// <summary>
+    /// Project options that report that the MSBuild properties of the project are not available.
+    /// </summary>
+    private sealed class MissingBuildPropertiesProjectOptions( IProjectOptions wrapped ) : ProjectOptionsWrapper( wrapped )
+    {
+        public override bool AreBuildPropertiesAvailable => false;
+    }
+
+    /// <summary>
+    /// Project options that throw when the compile-time project is built, in the way <see cref="Metalama.Framework.Engine.Utilities.LanguageVersionProvider"/> throws when
+    /// the MSBuild properties are missing.
+    /// </summary>
+    private sealed class ThrowingProjectOptions( IProjectOptions wrapped ) : ProjectOptionsWrapper( wrapped )
+    {
+        public override string? TemplateLanguageVersion => throw new InvalidOperationException( "Simulated configuration failure." );
+    }
+
+    /// <summary>
+    /// A project options factory that returns the same options for every project.
+    /// </summary>
+    private sealed class FixedProjectOptionsFactory( IProjectOptions projectOptions ) : IProjectOptionsFactory
+    {
+        public IProjectOptions GetProjectOptions( AnalyzerConfigOptions options, TransformerOptions? transformerOptions = null ) => projectOptions;
     }
 }

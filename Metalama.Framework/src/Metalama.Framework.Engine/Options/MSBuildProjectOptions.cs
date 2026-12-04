@@ -65,6 +65,13 @@ public partial class MSBuildProjectOptions : DefaultProjectOptions
     public override bool IsFrameworkEnabled
         => this.GetBooleanOption( MSBuildPropertyNames.MetalamaEnabled, true ) && !this.GetBooleanOption( MSBuildPropertyNames.MetalamaCompileTimeProject );
 
+    /// <remarks>
+    /// The <c>AssemblyName</c> property is used as the marker because <c>Metalama.CompilerVisibleProperties.props</c> always exports it
+    /// and MSBuild always defines it.
+    /// </remarks>
+    [Memo]
+    public override bool AreBuildPropertiesAvailable => this.GetStringOption( MSBuildPropertyNames.AssemblyName ) != null;
+
     [Memo]
     public override CodeFormattingOptions CodeFormattingOptions => this.GetTextOutputOptionsCore();
 
