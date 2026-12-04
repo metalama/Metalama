@@ -1,8 +1,8 @@
 <Project>
   <PropertyGroup>
-    <BackstageVersion Condition="'$(BackstageVersion)' == ''">2027.0.12-preview</BackstageVersion>
-    <MetalamaCompilerVersion Condition="'$(MetalamaCompilerVersion)' == ''">2027.0.7-preview</MetalamaCompilerVersion>
-    <MetalamaReleaseVersion>2027.0.11-preview</MetalamaReleaseVersion>
-    <MetalamaReleaseMainVersion>2027.0.11</MetalamaReleaseMainVersion>
+    <BackstageVersion Condition="'$(BackstageVersion)' == ''">2027.0.13-rc</BackstageVersion>
+    <MetalamaCompilerVersion Condition="'$(MetalamaCompilerVersion)' == ''">2027.0.8-rc</MetalamaCompilerVersion>
+    <MetalamaReleaseVersion>2027.0.12-rc</MetalamaReleaseVersion>
+    <MetalamaReleaseMainVersion>2027.0.12</MetalamaReleaseMainVersion>
   </PropertyGroup>
 </Project>
