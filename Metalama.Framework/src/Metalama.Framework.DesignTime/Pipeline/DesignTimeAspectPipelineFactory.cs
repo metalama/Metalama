@@ -150,6 +150,17 @@ public class DesignTimeAspectPipelineFactory : IDisposable, IAspectPipelineConfi
             return null;
         }
 
+        if ( !projectOptions.AreBuildPropertiesAvailable )
+        {
+            // The pipeline is created when a later compilation of the project carries the MSBuild properties,
+            // because TryGetPipeline compares the project options and the absence of a pipeline is not cached.
+            this._logger.Warning?.Log(
+                $"Cannot get a pipeline for project '{projectKey}': the MSBuild properties of the project are not available to the compiler. "
+                + "The GeneratedMSBuildEditorConfig.editorconfig file of the project may be missing." );
+
+            return null;
+        }
+
         this._extensionManager?.OnProjectDiscovered( projectOptions );
 
         var referencesArray = references.ToImmutableArray();

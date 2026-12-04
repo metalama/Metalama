@@ -13,6 +13,7 @@ using Metalama.Framework.Engine.CodeModel;
 using Metalama.Framework.Engine.CodeModel.Helpers;
 using Metalama.Framework.Engine.CodeModel.References;
 using Metalama.Framework.Engine.Introspection;
+using Metalama.Framework.Engine.Options;
 using Metalama.Framework.Engine.Pipeline.DesignTime;
 using Metalama.Framework.Engine.SerializableIds;
 using Metalama.Framework.Engine.Services;
@@ -89,13 +90,23 @@ internal sealed class AspectDatabase : IGlobalService
             return false;
         }
 
-        var configurationResult = await pipeline.GetConfigurationAsync(
-            PartialCompilation.CreateComplete( compilation ),
-            false,
-            AsyncExecutionContext.Get(),
-            cancellationToken.ToTestable() );
+        try
+        {
+            var configurationResult = await pipeline.GetConfigurationAsync(
+                PartialCompilation.CreateComplete( compilation ),
+                false,
+                AsyncExecutionContext.Get(),
+                cancellationToken.ToTestable() );
 
-        return configurationResult.IsSuccessful;
+            return configurationResult.IsSuccessful;
+        }
+        catch ( Exception e ) when ( DesignTimeExceptionHandler.MustHandle( e ) )
+        {
+            // The exception is not passed to the RPC caller, because StreamJsonRpc would throw it in the user process.
+            this._exceptionHandler.ReportException( e, projectKey, pipeline.ServiceProvider.GetRequiredService<IProjectOptions>(), this._logger );
+
+            return false;
+        }
     }
 
     public async Task<IReadOnlyList<string>> GetAspectClassesAsync( ProjectKey projectKey, CancellationToken cancellationToken )
@@ -105,11 +116,21 @@ internal sealed class AspectDatabase : IGlobalService
             return [];
         }
 
-        await pipeline.GetConfigurationAsync(
-            PartialCompilation.CreateComplete( compilation ),
-            false,
-            AsyncExecutionContext.Get(),
-            cancellationToken.ToTestable() );
+        try
+        {
+            await pipeline.GetConfigurationAsync(
+                PartialCompilation.CreateComplete( compilation ),
+                false,
+                AsyncExecutionContext.Get(),
+                cancellationToken.ToTestable() );
+        }
+        catch ( Exception e ) when ( DesignTimeExceptionHandler.MustHandle( e ) )
+        {
+            // The exception is not passed to the RPC caller, because StreamJsonRpc would throw it in the user process.
+            this._exceptionHandler.ReportException( e, projectKey, pipeline.ServiceProvider.GetRequiredService<IProjectOptions>(), this._logger );
+
+            return [];
+        }
 
         var aspectClasses = pipeline.AspectClasses ?? [];
 

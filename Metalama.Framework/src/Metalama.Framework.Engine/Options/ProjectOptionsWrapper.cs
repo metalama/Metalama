@@ -32,6 +32,8 @@ public abstract class ProjectOptionsWrapper : IProjectOptions
 
     public virtual bool IsFrameworkEnabled => this.Wrapped.IsFrameworkEnabled;
 
+    public virtual bool AreBuildPropertiesAvailable => this.Wrapped.AreBuildPropertiesAvailable;
+
     public virtual CodeFormattingOptions CodeFormattingOptions => this.Wrapped.CodeFormattingOptions;
 
     public virtual bool WriteHtml => this.Wrapped.WriteHtml;
