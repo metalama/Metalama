@@ -1,0 +1,3 @@
+{
+    "ForbiddenDiagnosticsRegexes": [ "warning CS0067:" ]
+}

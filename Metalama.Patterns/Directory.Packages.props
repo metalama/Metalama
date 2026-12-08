@@ -4,5 +4,8 @@
     <ItemGroup>
         <!-- Patterns are not loaded in VS, so we can apply security updates. -->
         <PackageVersion Update="System.Text.Json" Version="$(SystemTextJsonLatestVersion)" />
+
+        <!-- The standalone tests reference the Metalama.Patterns packages that the build has just produced. -->
+        <PackageVersion Include="Metalama.Patterns.Observability" Version="$(MetalamaVersion)" />
     </ItemGroup>
 </Project>

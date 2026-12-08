@@ -20,6 +20,7 @@ using Metalama.Framework.Engine.Services;
 using Metalama.Framework.Engine.SyntaxGeneration;
 using Metalama.Framework.Engine.Transformations;
 using Metalama.Framework.Engine.CodeModel.Comparers;
+using Metalama.Framework.Engine.Utilities.Roslyn;
 using Metalama.Framework.Engine.Utilities.Threading;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -42,6 +43,46 @@ namespace Metalama.Framework.Engine.Pipeline.DesignTime
 {
     internal static class DesignTimeSyntaxTreeGenerator
     {
+        /// <summary>
+        /// The build-only warnings that the compiler can report on a field declaration of a generated stub.
+        /// </summary>
+        /// <remarks>
+        /// CS0169: the field is never used. CS0414: the field is assigned but its value is never used. CS0649: the field is
+        /// never assigned.
+        /// </remarks>
+        private static readonly SeparatedSyntaxList<ExpressionSyntax> _fieldBuildOnlyWarnings =
+            SeparatedList<ExpressionSyntax>( [IdentifierName( "CS0169" ), IdentifierName( "CS0414" ), IdentifierName( "CS0649" )] );
+
+        /// <summary>
+        /// The build-only warnings that the compiler can report on a field-like event declaration of a generated stub.
+        /// </summary>
+        /// <remarks>
+        /// CS0067: the event is never used.
+        /// </remarks>
+        private static readonly SeparatedSyntaxList<ExpressionSyntax> _eventFieldBuildOnlyWarnings =
+            SeparatedList<ExpressionSyntax>( [IdentifierName( "CS0067" )] );
+
+        /// <summary>
+        /// Generates one syntax tree for each type that is the target of a transformation that is observable at design time.
+        /// The generated trees declare the introduced members, but their bodies are stubs.
+        /// </summary>
+        /// <param name="suppressBuildOnlyWarnings">
+        /// Whether to surround each generated field and field-like event declaration with <c>#pragma warning</c> directives that
+        /// suppress the warnings that the compiler reports only when it compiles the whole compilation.
+        /// </param>
+        /// <remarks>
+        /// <para>
+        /// The compiler reports CS0067, CS0169, CS0414 and CS0649 only when it compiles all method bodies of the compilation.
+        /// The IDE analyzes one document at a time, so it never reports these warnings on the generated trees. When the
+        /// generated trees are added to a compilation that is built, as in the WPF <c>MarkupCompilePass1</c> temporary
+        /// assembly, the compiler reports these warnings because the stubs do not use the introduced fields and events.
+        /// The final compilation does not contain the stubs, so the suppression does not hide any warning on the code
+        /// that is actually executed.
+        /// </para>
+        /// <para>
+        /// See https://github.com/metalama/Metalama/issues/2446.
+        /// </para>
+        /// </remarks>
         public static async Task<IReadOnlyCollection<IntroducedSyntaxTree>> GenerateDesignTimeSyntaxTreesAsync(
             ProjectServiceProvider serviceProvider,
             PartialCompilation partialCompilation,
@@ -49,7 +90,8 @@ namespace Metalama.Framework.Engine.Pipeline.DesignTime
             CompilationModel finalCompilationModel,
             IEnumerable<ITransformation> transformations,
             UserDiagnosticSink diagnostics,
-            TestableCancellationToken cancellationToken )
+            TestableCancellationToken cancellationToken,
+            bool suppressBuildOnlyWarnings = false )
         {
             var additionalSyntaxTreeDictionary = new ConcurrentDictionary<string, IntroducedSyntaxTree>();
 
@@ -269,6 +311,11 @@ namespace Metalama.Framework.Engine.Pipeline.DesignTime
                 for ( var i = 0; i < members.Count; i++ )
                 {
                     indentedMembers[i] = IndentMember( members[i], syntaxGenerationContext, memberIndentLevel );
+
+                    if ( suppressBuildOnlyWarnings )
+                    {
+                        indentedMembers[i] = SuppressBuildOnlyWarnings( indentedMembers[i], syntaxGenerationContext );
+                    }
                 }
 
                 members = List( indentedMembers );
@@ -515,6 +562,44 @@ namespace Metalama.Framework.Engine.Pipeline.DesignTime
                     .WithOpenBraceToken( body.OpenBraceToken.WithLeadingTrivia( lineLeading ) )
                     .WithCloseBraceToken( body.CloseBraceToken.WithLeadingTrivia( lineLeading ) );
         }
+
+        /// <summary>
+        /// Surrounds a field or field-like event declaration with <c>#pragma warning disable</c> and <c>#pragma warning restore</c>
+        /// directives for the build-only warnings that the compiler can report on this kind of declaration. Other members are
+        /// returned unchanged.
+        /// </summary>
+        private static MemberDeclarationSyntax SuppressBuildOnlyWarnings( MemberDeclarationSyntax member, SyntaxGenerationContext context )
+        {
+            var warnings = member.Kind() switch
+            {
+                SyntaxKind.FieldDeclaration => _fieldBuildOnlyWarnings,
+                SyntaxKind.EventFieldDeclaration => _eventFieldBuildOnlyWarnings,
+                _ => default
+            };
+
+            if ( warnings.Count == 0 )
+            {
+                return member;
+            }
+
+            return member
+                .WithLeadingTrivia( member.GetLeadingTrivia().Insert( 0, CreatePragmaWarningTrivia( SyntaxKind.DisableKeyword, warnings, context ) ) )
+                .WithTrailingTrivia( member.GetTrailingTrivia().Add( CreatePragmaWarningTrivia( SyntaxKind.RestoreKeyword, warnings, context ) ) );
+        }
+
+        /// <summary>
+        /// Creates a <c>#pragma warning</c> directive on its own line.
+        /// </summary>
+        private static SyntaxTrivia CreatePragmaWarningTrivia(
+            SyntaxKind disableOrRestoreKeyword,
+            SeparatedSyntaxList<ExpressionSyntax> warnings,
+            SyntaxGenerationContext context )
+            => Trivia(
+                PragmaWarningDirectiveTrivia( Token( disableOrRestoreKeyword ), true )
+                    .WithErrorCodes( warnings )
+                    .NormalizeWhitespace( eol: context.EndOfLine )
+                    .StructuredTriviaWithRequiredLeadingLineFeed( context )
+                    .StructuredTriviaWithRequiredTrailingLineFeed( context ) );
 
         private static IEnumerable<MemberDeclarationSyntax> AddPartialModifierToTypes( IEnumerable<MemberDeclarationSyntax> injectedMembers )
         {

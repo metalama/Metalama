@@ -107,6 +107,9 @@ var product = new Product( MetalamaDependencies.Metalama )
         new ManyDesignTimeSolutions( "Metalama.Framework/src/Tests/DesignTimeStandalone" ) { IsTestOnly = true },
         new DotNetSolution( "Metalama.Extensions/Metalama.Extensions.sln" ) { CanFormatCode = true, FormatExclusions = ["src\\tests\\*AspectTests\\**\\*"] },
         new DotNetSolution( "Metalama.Patterns/Metalama.Patterns.sln" ) { CanFormatCode = true, FormatExclusions = ["src\\tests\\*AspectTests\\**\\*"] },
+
+        // Scenarios that reference the Metalama.Patterns packages, so they run after Metalama.Patterns.sln has produced them.
+        new ManyDotNetSolutions( "Metalama.Patterns/src/tests/Standalone" ) { IsTestOnly = true },
         new DotNetSolution( "Metalama.Migration/Metalama.Migration.sln" ) { CanFormatCode = true },
         new DotNetSolution( "Metalama.LinqPad/Metalama.LinqPad.sln" ) { CanFormatCode = true }
     ],

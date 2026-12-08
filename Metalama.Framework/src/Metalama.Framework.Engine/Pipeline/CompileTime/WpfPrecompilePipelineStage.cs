@@ -41,7 +41,8 @@ namespace Metalama.Framework.Engine.Pipeline.CompileTime
                 pipelineStepsResult.LastCompilation,
                 pipelineStepsResult.Transformations,
                 diagnosticSink,
-                cancellationToken );
+                cancellationToken,
+                suppressBuildOnlyWarnings: true );
 
             // Generated trees default to C# 1 parse options; copy the project's options so the new trees share the
             // same LangVersion, preprocessor symbols and nullable context as the original sources.
