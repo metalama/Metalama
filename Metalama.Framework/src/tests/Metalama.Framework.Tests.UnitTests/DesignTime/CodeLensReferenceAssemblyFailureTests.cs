@@ -3,6 +3,7 @@
 // Refer to LICENSE.md in the repository root for complete details.
 
 using Metalama.Framework.DesignTime.CodeLens;
+using Metalama.Framework.DesignTime.Rpc.Notifications;
 using Metalama.Framework.Engine.CompileTime;
 using Metalama.Framework.Engine.Diagnostics;
 using Metalama.Framework.Engine.SerializableIds;
@@ -13,7 +14,10 @@ using Metalama.Framework.Tests.UnitTestHelpers.Mocks;
 using Metalama.Framework.Tests.UnitTestHelpers.TestClasses;
 using Metalama.Testing.UnitTesting;
 using Microsoft.CodeAnalysis;
+using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading.Tasks;
 using Xunit;
@@ -70,17 +74,30 @@ public sealed class CodeLensReferenceAssemblyFailureTests : DesignTimeTestBase
         var pipeline = factory.CreatePipeline( compilation );
         var codeLensService = new CodeLensServiceImpl( factory.ServiceProvider );
 
+        // CodeLens refreshes its indicators when it receives a notification. The handler is held in a local variable, because the
+        // event hub references its handlers weakly.
+        var notifications = new ConcurrentQueue<CompilationResultChangedEventData>();
+        Action<CompilationResultChangedEventData> handler = notifications.Enqueue;
+        factory.EventHub.CompilationResultChangedEvent.RegisterHandler( handler );
+
         // The reference assemblies cannot be resolved.
         this._locatorProvider.MustFail = true;
 
         Assert.False( (await pipeline.ExecuteAsync( compilation, AsyncExecutionContext.Get() )).IsSuccessful );
         Assert.Same( CodeLensSummary.PipelineFailed, await codeLensService.GetCodeLensSummaryAsync( projectKey, symbolId, default ) );
 
+        // The failure concerns every document, so the notification covers the whole project.
+        Assert.Contains( notifications, n => n.ProjectKey == projectKey && !n.IsPartialCompilation );
+        notifications.Clear();
+
         // The environment is repaired.
         this._locatorProvider.MustFail = false;
 
         Assert.True( (await pipeline.ExecuteAsync( compilation, AsyncExecutionContext.Get() )).IsSuccessful );
         Assert.Equal( "1 aspect", (await codeLensService.GetCodeLensSummaryAsync( projectKey, symbolId, default )).Description );
+        Assert.Contains( notifications, n => n.ProjectKey == projectKey && !n.IsPartialCompilation );
+
+        GC.KeepAlive( handler );
     }
 
     private sealed class SwitchableCompileTimeAssemblyLocatorProvider : ICompileTimeAssemblyLocatorProvider

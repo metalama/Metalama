@@ -91,6 +91,11 @@ public sealed partial class DesignTimeAspectPipeline : BaseDesignTimeAspectPipel
     // This field should not be changed directly, but only through the SetState method.
     private PipelineState _currentState;
 
+    // The pipeline result and the failure flag of _currentState, published as one reference so that a reader that does not
+    // hold the lock reads both values from the same state. PipelineState is a struct of several fields, so a copy of
+    // _currentState can be torn. This field is changed only by SetState.
+    private volatile ResultAndFailure _resultAndFailure;
+
     private ulong _aspectClassesHashCode;
     private ulong _aspectInstancesHashCode;
 
@@ -169,6 +174,7 @@ public sealed partial class DesignTimeAspectPipeline : BaseDesignTimeAspectPipel
         }
 
         this._currentState = new PipelineState( this );
+        this._resultAndFailure = new ResultAndFailure( this._currentState.PipelineResult, this._currentState.IsFailed );
 
         // The design-time pipeline contains project-scoped services for performance reasons: the pipeline may be called several
         // times with the same compilation.
@@ -275,8 +281,21 @@ public sealed partial class DesignTimeAspectPipeline : BaseDesignTimeAspectPipel
 #endif
 
         var oldStatus = this._currentState.Status;
+        var oldResultAndFailure = this._resultAndFailure;
 
         this._currentState = state;
+
+        if ( !ReferenceEquals( oldResultAndFailure.Result, state.PipelineResult ) || oldResultAndFailure.IsFailed != state.IsFailed )
+        {
+            this._resultAndFailure = new ResultAndFailure( state.PipelineResult, state.IsFailed );
+        }
+
+        if ( oldResultAndFailure.IsFailed != state.IsFailed && this._eventHub != null )
+        {
+            // The failure of the pipeline concerns every document of the project, and it is not always followed by the
+            // notification of an execution. The notification therefore covers the whole project. See #2453.
+            this._eventHub.PublishCompilationResultChangedNotification( new CompilationResultChangedEventData( this.ProjectKey, false, default ) );
+        }
 
         if ( oldStatus != state.Status && this._eventHub != null )
         {
@@ -1570,9 +1589,9 @@ public sealed partial class DesignTimeAspectPipeline : BaseDesignTimeAspectPipel
     /// </summary>
     internal (DesignTimeAspectPipelineResult Result, bool IsFailed) GetResultAndFailure()
     {
-        var state = this._currentState;
+        var resultAndFailure = this._resultAndFailure;
 
-        return (state.PipelineResult, state.IsFailed);
+        return (resultAndFailure.Result, resultAndFailure.IsFailed);
     }
 
     /// <summary>
