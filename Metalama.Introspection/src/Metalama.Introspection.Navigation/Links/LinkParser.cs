@@ -23,7 +23,7 @@ public static partial class LinkParser
     /// Parses an absolute link, <c>metalama://&lt;workspace&gt;/&lt;scope&gt;/&lt;source|transformed&gt;/&lt;anchor&gt;[/&lt;step&gt;]*</c>, or a link relative to a base.
     /// </summary>
     /// <param name="text">The text of the link, optionally followed by <c>?v=</c> and a fingerprint.</param>
-    /// <param name="linkBase">The base of relative links, or <see langword="null"/> when only absolute links are accepted.</param>
+    /// <param name="linkBase">The base of relative links, or <see langword="null"/> when there is none. Without a base, a relative link must name its scope and code version, such as <c>App@net10.0/source/T:C</c>, and its workspace is <see langword="null"/>, which designates the default workspace.</param>
     /// <param name="link">The parsed link, when the method returns <see langword="true"/>.</param>
     /// <param name="error">A message that explains why the text is not a link, when the method returns <see langword="false"/>.</param>
     /// <returns><see langword="true"/> when the text is a valid link.</returns>
