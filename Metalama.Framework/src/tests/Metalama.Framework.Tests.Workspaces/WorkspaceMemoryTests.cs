@@ -114,8 +114,9 @@ public sealed class WorkspaceMemoryTests : UnitTestClass
     /// </para>
     /// <para>
     /// The project does not reference the Metalama source generator: without the build properties of the Metalama package,
-    /// the generator considers Metalama disabled and does nothing. <c>Metalama.Mcp.Tests</c> loads a project that references
-    /// the Metalama package, and <see cref="SourceGeneratorFilterTests"/> tests the removal of the analyzer reference.
+    /// the generator considers Metalama disabled and does nothing. <c>Metalama.Mcp.Tests</c>, in the <c>metalama/Metalama.Mcp</c>
+    /// repository, loads a project that references the Metalama package, and <see cref="SourceGeneratorFilterTests"/> tests
+    /// the removal of the analyzer reference.
     /// </para>
     /// </remarks>
     private static Task<string> CreateProjectAsync( MetalamaTestContext testContext ) => WorkspaceTests.CreateMetalamaEnabledProjectAsync( testContext, _code );
