@@ -3,11 +3,13 @@
 // Refer to LICENSE.md in the repository root for complete details.
 
 using Metalama.Framework.DesignTime.Contracts.Classification;
+using Metalama.Framework.Engine.Diagnostics;
 using Metalama.Framework.Engine.Formatting;
 using Metalama.Framework.Engine.Options;
 using Metalama.Framework.Engine.Pipeline;
 using Metalama.Framework.Engine.Services;
 using Metalama.Framework.Engine.Utilities.Caching;
+using Metalama.Framework.Engine.Utilities.Diagnostics;
 using Metalama.Framework.Project;
 using Metalama.Framework.Services;
 using Microsoft.CodeAnalysis;
@@ -48,7 +50,21 @@ internal sealed class DesignTimeClassificationService : IClassificationService, 
 
         var classificationService = this._projectClassificationServices.GetOrAdd( projectOptions, this.CreateClassificationService );
 
-        return new DesignTimeClassifiedTextSpansCollection( classificationService.GetClassifiedTextSpans( semanticModel, cancellationToken ) );
+        try
+        {
+            return new DesignTimeClassifiedTextSpansCollection( classificationService.GetClassifiedTextSpans( semanticModel, cancellationToken ) );
+        }
+        catch ( Exception e ) when ( DiagnosticException.TryFind( e ) is { } diagnosticException )
+        {
+            // The Visual Studio extension calls this method directly, so DesignTimeExceptionHandler does not see the exception.
+            // A DiagnosticException is attributable to the user or to the build environment, for instance a .NET SDK that does
+            // not support the compile-time target frameworks. It must not reach the exception handler of the extension, which
+            // reports it as a crash. See #2450.
+            Logger.DesignTime.Warning?.Log(
+                $"Cannot classify the compile-time code of '{projectOptions.ProjectPath}': {diagnosticException.GetSingleLineMessage()}" );
+
+            return EmptyDesignTimeClassifiedTextCollection.Instance;
+        }
     }
 
     private ClassificationService CreateClassificationService( IProjectOptions options )
