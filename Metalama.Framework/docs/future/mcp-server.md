@@ -4,8 +4,8 @@ This document proposes a local MCP server that lets coding agents explore C# cod
 Metalama code model, the way the `Metalama.LinqPad` driver does for people. The server runs arbitrary C# on purpose,
 so it speaks MCP only over stdio. The only port it opens is a loopback HTTPS server that shows results to the user and runs only
 the queries the user edits in its pages (section 4.1). It is a design proposal. A first implementation of v1
-and of the MCP App exists in `Metalama.Introspection/src/Metalama.Mcp`; section 14 records where it settled or changed this
-design.
+and of the MCP App exists in the [metalama/Metalama.Mcp](https://github.com/metalama/Metalama.Mcp) repository;
+section 14 records where it settled or changed this design.
 
 ## 1. Goals and non-goals
 
@@ -81,8 +81,9 @@ The split solves two problems that an in-process design cannot:
 
 ### 3.2. Packaging
 
-- A separate dotnet tool, `Metalama.Mcp`, with the command `metalama-mcp`, next to `Metalama.LinqPad` in the Metalama
-  repository.
+- A separate dotnet tool, `Metalama.Mcp`, with the command `metalama-mcp`. It was first developed next to
+  `Metalama.LinqPad` in the Metalama repository, and now has its own repository,
+  [metalama/Metalama.Mcp](https://github.com/metalama/Metalama.Mcp), released in the same versions as Metalama.
 - It is not a subcommand of `Metalama.Tool`. That tool is deliberately light and does not reference Workspaces,
   MSBuild or the compiler.
 - Target framework `net10.0`, without `-windows`.
