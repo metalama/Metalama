@@ -22,13 +22,10 @@ namespace Metalama.Framework.Tests.UnitTests.DesignTime;
 /// </summary>
 public sealed class DesignTimeClassificationServiceTests : UnitTestClass
 {
-    private static readonly DiagnosticDescriptor _referenceAssemblyBuildFailure = new(
-        "LAMA0082",
-        "Cannot build the reference-assembly project",
-        "The .NET SDK does not support the compile-time target frameworks.",
-        "Metalama",
-        DiagnosticSeverity.Error,
-        true );
+    private static Diagnostic CreateReferenceAssemblyBuildFailure()
+        => GeneralDiagnosticDescriptors.ReferenceAssemblyBuildFailed.CreateRoslynDiagnostic(
+            null,
+            ("TempProject.csproj", 1, "It reported the following errors: error NETSDK1045.", "Probable cause.", "msbuild.binlog") );
 
     protected override void ConfigureServices( IAdditionalServiceCollection services )
     {
@@ -69,14 +66,14 @@ public sealed class DesignTimeClassificationServiceTests : UnitTestClass
             IDiagnosticAdder diagnostics,
             [NotNullWhen( true )] out CompileTimeAssemblyLocator? locator )
         {
-            diagnostics.Report( Diagnostic.Create( _referenceAssemblyBuildFailure, Location.None ) );
+            diagnostics.Report( CreateReferenceAssemblyBuildFailure() );
             locator = null;
 
             return false;
         }
 
         public CompileTimeAssemblyLocator GetInstance( in ProjectServiceProvider serviceProvider )
-            => throw new DiagnosticException( Diagnostic.Create( _referenceAssemblyBuildFailure, Location.None ) );
+            => throw new DiagnosticException( CreateReferenceAssemblyBuildFailure() );
     }
 
     private sealed class EmptyAnalyzerConfigOptionsProvider : AnalyzerConfigOptionsProvider
