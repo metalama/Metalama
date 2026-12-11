@@ -1,6 +1,6 @@
 <Project>
     <PropertyGroup>
-        <MainVersion>2027.0.12</MainVersion>
+        <MainVersion>2027.0.13</MainVersion>
         <PackageVersionSuffix>-rc</PackageVersionSuffix>
     </PropertyGroup>
 </Project>
