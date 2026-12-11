@@ -91,6 +91,9 @@ public sealed partial class DesignTimeAspectPipeline : BaseDesignTimeAspectPipel
     // This field should not be changed directly, but only through the SetState method.
     private PipelineState _currentState;
 
+    // Written by RecordExecutionOutcome after each execution, and read without a lock by the CodeLens service.
+    private volatile DesignTimePipelineFailure? _lastExecutionFailure;
+
     private ulong _aspectClassesHashCode;
     private ulong _aspectInstancesHashCode;
 
@@ -905,6 +908,48 @@ public sealed partial class DesignTimeAspectPipeline : BaseDesignTimeAspectPipel
         bool autoResumePipeline,
         AsyncExecutionContext executionContext,
         TestableCancellationToken cancellationToken = default )
+    {
+        var result = await this.ExecuteCoreAsync( compilation, autoResumePipeline, executionContext, cancellationToken );
+
+        this.RecordExecutionOutcome( result );
+
+        return result;
+    }
+
+    /// <summary>
+    /// Gets the failure of the last execution of the pipeline, or <c>null</c> when the last execution succeeded or when the
+    /// pipeline has not been executed yet. The CodeLens service reports it, because the pipeline result alone cannot
+    /// distinguish a failed execution from a file that has not been analyzed yet. See #2453.
+    /// </summary>
+    internal DesignTimePipelineFailure? LastExecutionFailure => this._lastExecutionFailure;
+
+    /// <summary>
+    /// Updates <see cref="LastExecutionFailure"/> after an execution. A success clears it. A failure that has an error
+    /// diagnostic sets it. A failure without an error diagnostic, for instance a paused pipeline that has no cached result,
+    /// does not change it, because it does not show that the previous outcome has changed.
+    /// </summary>
+    private void RecordExecutionOutcome( FallibleResultWithDiagnostics<DesignTimeAspectPipelineResultAndState> result )
+    {
+        if ( result.IsSuccessful )
+        {
+            this._lastExecutionFailure = null;
+        }
+        else
+        {
+            var errors = result.Diagnostics.Where( d => d.Severity == DiagnosticSeverity.Error ).ToImmutableArray();
+
+            if ( !errors.IsEmpty )
+            {
+                this._lastExecutionFailure = new DesignTimePipelineFailure( errors );
+            }
+        }
+    }
+
+    private async ValueTask<FallibleResultWithDiagnostics<DesignTimeAspectPipelineResultAndState>> ExecuteCoreAsync(
+        Compilation compilation,
+        bool autoResumePipeline,
+        AsyncExecutionContext executionContext,
+        TestableCancellationToken cancellationToken )
     {
         async Task AutoResumeAsync()
         {

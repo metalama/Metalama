@@ -43,6 +43,7 @@ internal sealed class CodeLensServiceImpl : PreviewPipelineBasedService, ICodeLe
     private sealed record CodePointData(
         string FilePath,
         ISymbol Symbol,
+        DesignTimeAspectPipeline Pipeline,
         DesignTimeAspectPipelineResult PipelineResult );
 
     private async ValueTask<CodePointData?> GetCodePointDataAsync(
@@ -96,7 +97,7 @@ internal sealed class CodeLensServiceImpl : PreviewPipelineBasedService, ICodeLe
             return null;
         }
 
-        return new CodePointData( filePath, symbol, pipelineResult );
+        return new CodePointData( filePath, symbol, pipeline, pipelineResult );
     }
 
     public async Task<CodeLensSummary> GetCodeLensSummaryAsync(
@@ -109,6 +110,17 @@ internal sealed class CodeLensServiceImpl : PreviewPipelineBasedService, ICodeLe
         if ( codePointData == null )
         {
             return CodeLensSummary.NoAspect;
+        }
+
+        // A failed execution must be reported before anything is read from the pipeline result. The result is empty or
+        // out of date after a failure, and it would otherwise be displayed as a file that has not been analyzed yet, or as
+        // the aspect counts of the last successful execution. See #2453.
+        if ( codePointData.Pipeline.LastExecutionFailure is { } failure )
+        {
+            this._logger.Trace?.Log(
+                $"Returning a failure summary for symbol '{symbolId}' in '{projectKey}' because the last execution of the pipeline failed." );
+
+            return CodeLensSummary.CreatePipelineFailed( failure.Errors );
         }
 
         // Try to get a description from the symbol classifier.

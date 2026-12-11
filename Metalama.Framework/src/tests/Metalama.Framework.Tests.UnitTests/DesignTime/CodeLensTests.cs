@@ -259,4 +259,51 @@ public sealed class CodeLensTests : DesignTimeTestBase
         var bothTimeMethodSummary = await codeLensService.GetCodeLensSummaryAsync( projectKey, bothTimeMethodId, default );
         Assert.False( string.IsNullOrEmpty( bothTimeMethodSummary.TooltipText ), "Both-time member CodeLens summary must have a non-empty TooltipText." );
     }
+    /// <summary>
+    /// Checks that the summary reports a failed execution of the pipeline instead of the empty pipeline result, which would
+    /// otherwise be displayed as a file that has not been analyzed yet. See #2453.
+    /// </summary>
+    [Fact]
+    public async Task PipelineFailure()
+    {
+        using var testContext = this.CreateTestContext();
+        using TestDesignTimeAspectPipelineFactory factory = new( testContext );
+
+        // The compile-time code does not compile, so the pipeline cannot be initialized.
+        const string code = """
+                            using Metalama.Framework.Aspects;
+                            using Metalama.Framework.Code;
+
+                            public class MyAspect : TypeAspect
+                            {
+                                public override void BuildAspect( IAspectBuilder<INamedType> builder )
+                                {
+                                    int x = "not an integer";
+                                }
+                            }
+
+                            [MyAspect]
+                            public class C
+                            {
+                            }
+                            """;
+
+        var workspaceProvider = factory.ServiceProvider.GetRequiredService<TestWorkspaceProvider>();
+        var projectKey = workspaceProvider.AddOrUpdateProject( testContext, "project", new Dictionary<string, string> { ["code.cs"] = code } );
+
+        var compilation = (await workspaceProvider.GetCompilationAsync( projectKey, testContext.CancellationToken ))!;
+
+        var pipeline = factory.CreatePipeline( compilation );
+        var result = await pipeline.ExecuteAsync( compilation, AsyncExecutionContext.Get() );
+
+        Assert.False( result.IsSuccessful );
+
+        var codeLensService = new CodeLensServiceImpl( factory.ServiceProvider );
+
+        var summary = await codeLensService.GetCodeLensSummaryAsync( projectKey, compilation.GetTypeByMetadataName( "C" )!.GetSerializableId(), default );
+
+        Assert.Equal( CodeLensSummary.PipelineFailedDescription, summary.Description );
+        Assert.StartsWith( "Metalama could not analyze this project: ", summary.TooltipText, System.StringComparison.Ordinal );
+        Assert.Contains( "CS0029", summary.TooltipText, System.StringComparison.Ordinal );
+    }
 }
