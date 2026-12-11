@@ -7,8 +7,8 @@ using Metalama.Framework.DesignTime.Rpc.Notifications;
 using Metalama.Framework.Engine.CompileTime;
 using Metalama.Framework.Engine.Diagnostics;
 using Metalama.Framework.Engine.SerializableIds;
-using Metalama.Framework.Engine.Services;
 using Metalama.Framework.Engine.Pipeline.DesignTime;
+using Metalama.Framework.Engine.Services;
 using Metalama.Framework.Project;
 using Metalama.Framework.Tests.UnitTestHelpers.Mocks;
 using Metalama.Framework.Tests.UnitTestHelpers.TestClasses;
@@ -17,8 +17,8 @@ using Microsoft.CodeAnalysis;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Linq;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using System.Threading.Tasks;
 using Xunit;
 
@@ -32,13 +32,10 @@ namespace Metalama.Framework.Tests.UnitTests.DesignTime;
 /// </summary>
 public sealed class CodeLensReferenceAssemblyFailureTests : DesignTimeTestBase
 {
-    private static readonly DiagnosticDescriptor _referenceAssemblyBuildFailure = new(
-        "LAMA0082",
-        "Cannot build the reference-assembly project",
-        "The .NET SDK does not support the compile-time target frameworks.",
-        "Metalama",
-        DiagnosticSeverity.Error,
-        true );
+    private static Diagnostic CreateReferenceAssemblyBuildFailure()
+        => GeneralDiagnosticDescriptors.ReferenceAssemblyBuildFailed.CreateRoslynDiagnostic(
+            null,
+            ("TempProject.csproj", 1, "It reported the following errors: error NETSDK1045.", "Probable cause.", "msbuild.binlog") );
 
     private readonly SwitchableCompileTimeAssemblyLocatorProvider _locatorProvider = new();
 
@@ -88,14 +85,14 @@ public sealed class CodeLensReferenceAssemblyFailureTests : DesignTimeTestBase
 
         // The failure concerns every document, so the notification covers the whole project.
         Assert.Contains( notifications, n => n.ProjectKey == projectKey && !n.IsPartialCompilation );
-        notifications.Clear();
+        var notificationCountAfterFailure = notifications.Count;
 
         // The environment is repaired.
         this._locatorProvider.MustFail = false;
 
         Assert.True( (await pipeline.ExecuteAsync( compilation, AsyncExecutionContext.Get() )).IsSuccessful );
         Assert.Equal( "1 aspect", (await codeLensService.GetCodeLensSummaryAsync( projectKey, symbolId, default )).Description );
-        Assert.Contains( notifications, n => n.ProjectKey == projectKey && !n.IsPartialCompilation );
+        Assert.Contains( notifications.Skip( notificationCountAfterFailure ), n => n.ProjectKey == projectKey && !n.IsPartialCompilation );
 
         GC.KeepAlive( handler );
     }
@@ -111,7 +108,7 @@ public sealed class CodeLensReferenceAssemblyFailureTests : DesignTimeTestBase
         {
             if ( this.MustFail )
             {
-                diagnostics.Report( Diagnostic.Create( _referenceAssemblyBuildFailure, Location.None ) );
+                diagnostics.Report( CreateReferenceAssemblyBuildFailure() );
                 locator = null;
 
                 return false;
@@ -122,7 +119,7 @@ public sealed class CodeLensReferenceAssemblyFailureTests : DesignTimeTestBase
 
         public CompileTimeAssemblyLocator GetInstance( in ProjectServiceProvider serviceProvider )
             => this.MustFail
-                ? throw new DiagnosticException( Diagnostic.Create( _referenceAssemblyBuildFailure, Location.None ) )
+                ? throw new DiagnosticException( CreateReferenceAssemblyBuildFailure() )
                 : ((ICompileTimeAssemblyLocatorProvider) TestingServices.CompileTimeAssemblyLocatorProvider).GetInstance( serviceProvider );
     }
 }
