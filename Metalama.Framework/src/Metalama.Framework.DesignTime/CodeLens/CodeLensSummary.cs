@@ -5,9 +5,6 @@
 using JetBrains.Annotations;
 using Metalama.Framework.DesignTime.Contracts.CodeLens;
 using Metalama.Framework.DesignTime.Rpc;
-using Microsoft.CodeAnalysis;
-using System.Collections.Immutable;
-using System.Globalization;
 
 namespace Metalama.Framework.DesignTime.CodeLens;
 
@@ -20,27 +17,11 @@ public sealed class CodeLensSummary : ICodeLensSummary
     public static CodeLensSummary NoAspect { get; } = new( "no aspect" );
 
     /// <summary>
-    /// The <see cref="Description"/> of the summary returned when the last execution of the pipeline failed. The Visual Studio
-    /// extension displays the same text for a state that does not resolve on its own.
+    /// Gets the summary returned when the pipeline of the project failed. The errors are reported in the Error List. See #2453.
     /// </summary>
-    public const string PipelineFailedDescription = "aspects unavailable";
-
-    /// <summary>
-    /// Creates the summary returned when the last execution of the pipeline failed. The tooltip gives the first error.
-    /// </summary>
-    internal static CodeLensSummary CreatePipelineFailed( ImmutableArray<Diagnostic> errors )
-    {
-        var firstError = errors[0];
-
-        var tooltip = $"Metalama could not analyze this project: {firstError.Id}: {firstError.GetMessage( CultureInfo.InvariantCulture )}";
-
-        if ( errors.Length > 1 )
-        {
-            tooltip += $" The Error List contains {errors.Length - 1} more error(s).";
-        }
-
-        return new CodeLensSummary( PipelineFailedDescription, tooltip );
-    }
+    public static CodeLensSummary PipelineFailed { get; } = new(
+        "aspects unavailable",
+        "Metalama could not analyze this project. Fix the Metalama errors in the Error List, then build the project." );
 
     public CodeLensSummary( string description, string? tooltipText = null )
     {

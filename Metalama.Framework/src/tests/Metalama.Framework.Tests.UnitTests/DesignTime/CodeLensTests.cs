@@ -260,7 +260,7 @@ public sealed class CodeLensTests : DesignTimeTestBase
         Assert.False( string.IsNullOrEmpty( bothTimeMethodSummary.TooltipText ), "Both-time member CodeLens summary must have a non-empty TooltipText." );
     }
     /// <summary>
-    /// Checks that the summary reports a failed execution of the pipeline instead of the empty pipeline result, which would
+    /// Checks that the summary reports a pipeline whose configuration failed, instead of its empty result, which would
     /// otherwise be displayed as a file that has not been analyzed yet. See #2453.
     /// </summary>
     [Fact]
@@ -302,8 +302,6 @@ public sealed class CodeLensTests : DesignTimeTestBase
 
         var summary = await codeLensService.GetCodeLensSummaryAsync( projectKey, compilation.GetTypeByMetadataName( "C" )!.GetSerializableId(), default );
 
-        Assert.Equal( CodeLensSummary.PipelineFailedDescription, summary.Description );
-        Assert.StartsWith( "Metalama could not analyze this project: ", summary.TooltipText, System.StringComparison.Ordinal );
-        Assert.Contains( "CS0029", summary.TooltipText, System.StringComparison.Ordinal );
+        Assert.Same( CodeLensSummary.PipelineFailed, summary );
     }
 }

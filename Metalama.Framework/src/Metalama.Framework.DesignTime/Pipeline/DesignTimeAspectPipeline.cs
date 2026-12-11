@@ -91,9 +91,6 @@ public sealed partial class DesignTimeAspectPipeline : BaseDesignTimeAspectPipel
     // This field should not be changed directly, but only through the SetState method.
     private PipelineState _currentState;
 
-    // Written by RecordExecutionOutcome after each execution, and read without a lock by the CodeLens service.
-    private volatile DesignTimePipelineFailure? _lastExecutionFailure;
-
     private ulong _aspectClassesHashCode;
     private ulong _aspectInstancesHashCode;
 
@@ -909,48 +906,6 @@ public sealed partial class DesignTimeAspectPipeline : BaseDesignTimeAspectPipel
         AsyncExecutionContext executionContext,
         TestableCancellationToken cancellationToken = default )
     {
-        var result = await this.ExecuteCoreAsync( compilation, autoResumePipeline, executionContext, cancellationToken );
-
-        this.RecordExecutionOutcome( result );
-
-        return result;
-    }
-
-    /// <summary>
-    /// Gets the failure of the last execution of the pipeline, or <c>null</c> when the last execution succeeded or when the
-    /// pipeline has not been executed yet. The CodeLens service reports it, because the pipeline result alone cannot
-    /// distinguish a failed execution from a file that has not been analyzed yet. See #2453.
-    /// </summary>
-    internal DesignTimePipelineFailure? LastExecutionFailure => this._lastExecutionFailure;
-
-    /// <summary>
-    /// Updates <see cref="LastExecutionFailure"/> after an execution. A success clears it. A failure that has an error
-    /// diagnostic sets it. A failure without an error diagnostic, for instance a paused pipeline that has no cached result,
-    /// does not change it, because it does not show that the previous outcome has changed.
-    /// </summary>
-    private void RecordExecutionOutcome( FallibleResultWithDiagnostics<DesignTimeAspectPipelineResultAndState> result )
-    {
-        if ( result.IsSuccessful )
-        {
-            this._lastExecutionFailure = null;
-        }
-        else
-        {
-            var errors = result.Diagnostics.Where( d => d.Severity == DiagnosticSeverity.Error ).ToImmutableArray();
-
-            if ( !errors.IsEmpty )
-            {
-                this._lastExecutionFailure = new DesignTimePipelineFailure( errors );
-            }
-        }
-    }
-
-    private async ValueTask<FallibleResultWithDiagnostics<DesignTimeAspectPipelineResultAndState>> ExecuteCoreAsync(
-        Compilation compilation,
-        bool autoResumePipeline,
-        AsyncExecutionContext executionContext,
-        TestableCancellationToken cancellationToken )
-    {
         async Task AutoResumeAsync()
         {
             if ( this.Status == DesignTimeAspectPipelineStatus.Paused && autoResumePipeline )
@@ -968,6 +923,21 @@ public sealed partial class DesignTimeAspectPipeline : BaseDesignTimeAspectPipel
 
         if ( !this.TryResolveReferenceAssemblies( referenceAssemblyDiagnostics ) )
         {
+            // The failure is stored in the state, so that the services that read the state, such as CodeLens, do not display
+            // its result as valid. See #2453.
+            using ( await this.WithLockAsync( executionContext, cancellationToken ) )
+            {
+                try
+                {
+                    await this.SetExecutionFailureAsync( true, executionContext );
+                }
+                finally
+                {
+                    // Jobs enqueued while the lock is held must run before it is released.
+                    await this.ProcessJobQueueAsync( executionContext );
+                }
+            }
+
             return FallibleResultWithDiagnostics<DesignTimeAspectPipelineResultAndState>.Failed( referenceAssemblyDiagnostics.ToImmutableArray() );
         }
 
@@ -998,6 +968,8 @@ public sealed partial class DesignTimeAspectPipeline : BaseDesignTimeAspectPipel
                     {
                         // A dependency could not be compiled.
                         this.Logger.Warning?.Log( $"ExecuteAsync('{this.ProjectKey}'): cannot compile a referenced project." );
+
+                        await this.SetExecutionFailureAsync( true, executionContext );
 
                         return FallibleResultWithDiagnostics<DesignTimeAspectPipelineResultAndState>.Failed(
                             projectVersion.Diagnostics,
@@ -1591,6 +1563,25 @@ public sealed partial class DesignTimeAspectPipeline : BaseDesignTimeAspectPipel
     }
 
     internal DesignTimeAspectPipelineResult AspectPipelineResult => this._currentState.PipelineResult;
+
+    /// <summary>
+    /// Gets the result of the pipeline and whether the pipeline failed, from a single read of the current state, so that both
+    /// values describe the same state. When the pipeline failed, the result is empty or out of date.
+    /// </summary>
+    internal (DesignTimeAspectPipelineResult Result, bool IsFailed) GetResultAndFailure()
+    {
+        var state = this._currentState;
+
+        return (state.PipelineResult, state.IsFailed);
+    }
+
+    /// <summary>
+    /// Records in the current state whether the preparation of an execution failed. Must be called while the lock is held.
+    /// </summary>
+    private ValueTask SetExecutionFailureAsync( bool hasExecutionFailure, AsyncExecutionContext executionContext )
+        => hasExecutionFailure == this._currentState.HasExecutionFailure
+            ? default
+            : this.SetStateAsync( this._currentState.WithExecutionFailure( hasExecutionFailure ), executionContext );
 
     protected override bool TryInitialize(
         IDiagnosticAdder diagnosticAdder,
