@@ -15,17 +15,29 @@ namespace Metalama.Introspection.Navigation.Links;
 /// Resolves a <see cref="Link"/> to an object: it resolves the anchor, checks the fingerprint of fragile links, and applies
 /// the steps one by one.
 /// </summary>
-internal sealed class LinkResolver
+public sealed class LinkResolver
 {
     private readonly ILinkContext _context;
     private readonly FacadeTypeFactory _facadeTypeFactory;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="LinkResolver"/> class.
+    /// </summary>
+    /// <param name="context">The context that maps scopes to compilations.</param>
+    /// <param name="facadeTypeFactory">The factory that decides which properties a property step can name, or <see langword="null"/> to use <see cref="FacadeTypeFactory.Default"/>.</param>
     public LinkResolver( ILinkContext context, FacadeTypeFactory? facadeTypeFactory = null )
     {
         this._context = context;
         this._facadeTypeFactory = facadeTypeFactory ?? FacadeTypeFactory.Default;
     }
 
+    /// <summary>
+    /// Resolves a link to an object.
+    /// </summary>
+    /// <param name="link">The link.</param>
+    /// <param name="value">The object, which can be <see langword="null"/>, when the method returns <see langword="true"/>.</param>
+    /// <param name="error">A message that explains why the link cannot be resolved, when the method returns <see langword="false"/>. It starts with <c>stale:</c> when a fragile link was produced for another state of the workspace.</param>
+    /// <returns><see langword="true"/> when the link was resolved.</returns>
     public bool TryResolve( Link link, out object? value, [NotNullWhen( false )] out string? error )
     {
         value = null;

@@ -17,7 +17,7 @@ namespace Metalama.Introspection.Navigation.Links;
 /// <summary>
 /// An <see cref="ILinkContext"/> over workspaces loaded by a <see cref="WorkspaceCollection"/> and named by keys.
 /// </summary>
-internal sealed class WorkspaceLinkContext : ILinkContext
+public sealed class WorkspaceLinkContext : ILinkContext
 {
     /// <summary>
     /// The collection anchors and the property of <see cref="Workspace"/> or <see cref="Project"/> that each one resolves to.
@@ -38,6 +38,13 @@ internal sealed class WorkspaceLinkContext : ILinkContext
     private readonly IReadOnlyDictionary<string, string> _fingerprints;
     private readonly string? _defaultWorkspace;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="WorkspaceLinkContext"/> class.
+    /// </summary>
+    /// <param name="collection">The collection that loaded the workspaces.</param>
+    /// <param name="workspaces">The loaded workspaces, by key.</param>
+    /// <param name="fingerprints">The current fingerprint of each workspace, by key. See <see cref="WorkspaceFingerprint"/>.</param>
+    /// <param name="defaultWorkspace">The key of the workspace of the links that name none, or <see langword="null"/> to use the only workspace when there is one.</param>
     public WorkspaceLinkContext(
         WorkspaceCollection collection,
         IReadOnlyDictionary<string, Workspace> workspaces,
@@ -50,8 +57,16 @@ internal sealed class WorkspaceLinkContext : ILinkContext
         this._defaultWorkspace = defaultWorkspace ?? (workspaces.Count == 1 ? workspaces.Keys.Single() : null);
     }
 
+    /// <summary>
+    /// Gets the names of the anchors that are not identifiers, such as <c>projects</c> or <c>diagnostics</c>, in alphabetical order.
+    /// </summary>
     public static IReadOnlyList<string> CollectionAnchorNames { get; } = [.._collectionAnchors.Keys.Append( "project" ).Append( "workspace" ).OrderBy( k => k, StringComparer.Ordinal )];
 
+    /// <summary>
+    /// Gets the scope of a project.
+    /// </summary>
+    /// <param name="project">The project.</param>
+    /// <returns><c>Project@tfm</c>, or <c>Project</c> when the project has no target framework.</returns>
     public static string GetScope( Project project )
         => string.IsNullOrEmpty( project.TargetFramework ) ? project.Name : $"{project.Name}@{project.TargetFramework}";
 
@@ -62,6 +77,7 @@ internal sealed class WorkspaceLinkContext : ILinkContext
     public static LinkBase GetDefaultBase( string key, Workspace workspace )
         => new( key, workspace.Projects.Length == 1 ? GetScope( workspace.Projects[0] ) : null );
 
+    /// <inheritdoc />
     public bool TryGetScope( ICompilation compilation, out string? workspace, [NotNullWhen( true )] out string? scope, out bool isTransformed )
     {
         workspace = null;
@@ -79,6 +95,7 @@ internal sealed class WorkspaceLinkContext : ILinkContext
         return true;
     }
 
+    /// <inheritdoc />
     public Link? GetObjectAnchor( object value )
     {
         switch ( value )
@@ -102,6 +119,7 @@ internal sealed class WorkspaceLinkContext : ILinkContext
         }
     }
 
+    /// <inheritdoc />
     public string? GetFingerprint( string? workspace )
     {
         workspace ??= this._defaultWorkspace;
@@ -109,6 +127,7 @@ internal sealed class WorkspaceLinkContext : ILinkContext
         return workspace != null && this._fingerprints.TryGetValue( workspace, out var fingerprint ) ? fingerprint : null;
     }
 
+    /// <inheritdoc />
     public bool TryGetCompilation(
         string? workspace,
         string scope,
@@ -128,6 +147,7 @@ internal sealed class WorkspaceLinkContext : ILinkContext
         return true;
     }
 
+    /// <inheritdoc />
     public bool TryGetCollectionAnchor( string? workspace, string scope, string name, out object? value, [NotNullWhen( false )] out string? error )
     {
         value = null;

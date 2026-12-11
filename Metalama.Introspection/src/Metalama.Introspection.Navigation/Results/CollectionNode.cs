@@ -9,14 +9,22 @@ namespace Metalama.Introspection.Navigation.Results;
 /// <summary>
 /// A collection, either collapsed to its count (<see cref="Items"/> is <c>null</c>) or expanded to its first items.
 /// </summary>
-internal sealed class CollectionNode : ResultNode
+public sealed class CollectionNode : ResultNode
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CollectionNode"/> class.
+    /// </summary>
+    /// <param name="typeName">The name of the type of the collection. See <see cref="TypeName"/>.</param>
+    /// <param name="count">The number of items, or <see langword="null"/> when it is unknown.</param>
     public CollectionNode( string typeName, int? count )
     {
         this.TypeName = typeName;
         this.Count = count;
     }
 
+    /// <summary>
+    /// Gets the name of the type of the collection, without namespaces, such as <c>ImmutableArray&lt;IMethod&gt;</c>. A collection of a type that is not public is named by its item type, such as <c>IEnumerable&lt;IMethod&gt;</c>.
+    /// </summary>
     public string TypeName { get; }
 
     /// <summary>
@@ -31,6 +39,9 @@ internal sealed class CollectionNode : ResultNode
     /// </summary>
     public bool IsCountFromEnumeration { get; init; }
 
+    /// <summary>
+    /// Gets the first items, or <see langword="null"/> when the collection is collapsed.
+    /// </summary>
     public ImmutableArray<ResultNode>? Items { get; init; }
 
     /// <summary>

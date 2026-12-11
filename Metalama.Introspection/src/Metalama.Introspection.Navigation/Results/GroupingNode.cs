@@ -7,15 +7,26 @@ namespace Metalama.Introspection.Navigation.Results;
 /// <summary>
 /// A group of a <c>GroupBy</c>.
 /// </summary>
-internal sealed class GroupingNode : ResultNode
+public sealed class GroupingNode : ResultNode
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="GroupingNode"/> class.
+    /// </summary>
+    /// <param name="key">The key of the group.</param>
+    /// <param name="items">The items of the group.</param>
     public GroupingNode( ResultNode key, CollectionNode items )
     {
         this.Key = key;
         this.Items = items;
     }
 
+    /// <summary>
+    /// Gets the key of the group, collapsed.
+    /// </summary>
     public ResultNode Key { get; }
 
+    /// <summary>
+    /// Gets the items of the group.
+    /// </summary>
     public CollectionNode Items { get; }
 }

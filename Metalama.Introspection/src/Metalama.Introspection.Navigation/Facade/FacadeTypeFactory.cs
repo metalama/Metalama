@@ -18,17 +18,27 @@ namespace Metalama.Introspection.Navigation.Facade;
 /// <summary>
 /// Gets the <see cref="FacadeType"/> of a type, given the set of assemblies whose types are considered public.
 /// </summary>
-internal sealed class FacadeTypeFactory
+public sealed class FacadeTypeFactory
 {
     private readonly ConcurrentDictionary<Type, FacadeType> _types = new();
 
     // A weak table does not keep a collectible type alive, so it does not keep the load context of a query from unloading.
     private readonly ConditionalWeakTable<Type, FacadeType> _collectibleTypes = new();
 
+    /// <summary>
+    /// Gets a factory whose public assemblies are the ones of the code model, the introspection API, the workspaces API and the .NET core library.
+    /// </summary>
     public static FacadeTypeFactory Default { get; } = new();
 
+    /// <summary>
+    /// Gets the assemblies whose public types and interfaces define the displayed properties.
+    /// </summary>
     public ImmutableHashSet<Assembly> PublicAssemblies { get; }
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="FacadeTypeFactory"/> class.
+    /// </summary>
+    /// <param name="publicAssemblies">The assemblies whose types are considered public, in addition to the ones of <see cref="Default"/>, or <see langword="null"/>.</param>
     public FacadeTypeFactory( IEnumerable<Assembly>? publicAssemblies = null )
     {
         publicAssemblies ??= [];
@@ -41,6 +51,11 @@ internal sealed class FacadeTypeFactory
             .ToImmutableHashSet();
     }
 
+    /// <summary>
+    /// Gets the <see cref="FacadeType"/> of a type. The result is cached.
+    /// </summary>
+    /// <param name="type">The type of an object. It cannot be an interface.</param>
+    /// <returns>The list of the displayed properties of the type.</returns>
     public FacadeType GetFacadeType( Type type )
         => IsCollectible( type )
             ? this._collectibleTypes.GetValue( type, t => new FacadeType( this, t ) )

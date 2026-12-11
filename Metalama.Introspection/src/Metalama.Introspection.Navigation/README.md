@@ -7,4 +7,4 @@ The `Metalama.Introspection.Navigation` package contains the infrastructure shar
 * the result tree, which summarizes a value with depth and item limits;
 * the links, which name an object by a stable anchor and a path of steps, and resolve it again.
 
-This package is an implementation detail of these tools and has no stable public API.
+Its public API is supported, and it can be used by other tools that display or navigate these objects.

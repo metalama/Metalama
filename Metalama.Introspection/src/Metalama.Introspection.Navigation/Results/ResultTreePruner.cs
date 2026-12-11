@@ -12,7 +12,7 @@ namespace Metalama.Introspection.Navigation.Results;
 /// of a value serve several outputs, such as a deep JSON for a viewer and a shallow text for the model, without running the
 /// query or enumerating its result twice.
 /// </summary>
-internal static class ResultTreePruner
+public static class ResultTreePruner
 {
     /// <summary>
     /// Returns the tree that <see cref="ResultTreeBuilder"/> would have built with <paramref name="options"/>, given a tree

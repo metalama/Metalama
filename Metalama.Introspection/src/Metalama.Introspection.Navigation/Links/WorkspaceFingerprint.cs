@@ -20,11 +20,23 @@ namespace Metalama.Introspection.Navigation.Links;
 /// source order, and their order can differ between two loads of identical sources. An index step is therefore only valid for
 /// the load that produced it.
 /// </remarks>
-internal static class WorkspaceFingerprint
+public static class WorkspaceFingerprint
 {
+    /// <summary>
+    /// Computes the fingerprint of a loaded workspace.
+    /// </summary>
+    /// <param name="workspace">The workspace.</param>
+    /// <param name="loadGeneration">A number that the host increments each time it loads or reloads the workspace.</param>
+    /// <returns>The fingerprint, as 16 hexadecimal digits.</returns>
     public static string Compute( Workspace workspace, long loadGeneration )
         => Compute( loadGeneration, workspace.Projects.Select( p => (WorkspaceLinkContext.GetScope( p ), p.RoslynCompilation) ).ToArray() );
 
+    /// <summary>
+    /// Computes the fingerprint of a set of compilations.
+    /// </summary>
+    /// <param name="loadGeneration">A number that the host increments each time it loads or reloads the workspace.</param>
+    /// <param name="compilations">The compilations, with the scope of each one.</param>
+    /// <returns>The fingerprint, as 16 hexadecimal digits.</returns>
     public static string Compute( long loadGeneration, params (string Scope, Compilation Compilation)[] compilations )
     {
         using var handle = HashUtilities.AllocateHasher();

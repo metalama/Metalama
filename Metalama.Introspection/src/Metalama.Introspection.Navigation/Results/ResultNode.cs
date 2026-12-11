@@ -9,7 +9,7 @@ namespace Metalama.Introspection.Navigation.Results;
 /// <summary>
 /// A node of a result tree: a value summarized for display, independently of the output format.
 /// </summary>
-internal abstract class ResultNode
+public abstract class ResultNode
 {
     /// <summary>
     /// Gets the link that resolves the value again, or <c>null</c> when the value has none.

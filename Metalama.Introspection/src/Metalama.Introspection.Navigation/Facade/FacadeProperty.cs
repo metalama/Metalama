@@ -9,4 +9,7 @@ namespace Metalama.Introspection.Navigation.Facade;
 /// <summary>
 /// Represents a property of a <see cref="FacadeType"/>.
 /// </summary>
-internal sealed record FacadeProperty( string Name, Type Type, Func<object, object?> GetFunc );
+/// <param name="Name">The name of the property or field.</param>
+/// <param name="Type">The declared type of the property or field.</param>
+/// <param name="GetFunc">A compiled delegate that gets the value of the property or field of an object.</param>
+public sealed record FacadeProperty( string Name, Type Type, Func<object, object?> GetFunc );

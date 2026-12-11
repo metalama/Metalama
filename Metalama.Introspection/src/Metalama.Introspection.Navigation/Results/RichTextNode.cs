@@ -9,15 +9,26 @@ namespace Metalama.Introspection.Navigation.Results;
 /// <summary>
 /// A <see cref="System.FormattableString"/>, such as a diagnostic message, whose object arguments are kept as nodes.
 /// </summary>
-internal sealed class RichTextNode : ResultNode
+public sealed class RichTextNode : ResultNode
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RichTextNode"/> class.
+    /// </summary>
+    /// <param name="text">The formatted text.</param>
+    /// <param name="segments">The segments of the text.</param>
     public RichTextNode( string text, ImmutableArray<RichTextSegment> segments )
     {
         this.Text = text;
         this.Segments = segments;
     }
 
+    /// <summary>
+    /// Gets the formatted text, which is the concatenation of the text of the segments.
+    /// </summary>
     public string Text { get; }
 
+    /// <summary>
+    /// Gets the segments of the text, in order. It is empty when the text could not be split.
+    /// </summary>
     public ImmutableArray<RichTextSegment> Segments { get; }
 }

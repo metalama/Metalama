@@ -7,15 +7,26 @@ namespace Metalama.Introspection.Navigation.Results;
 /// <summary>
 /// A value shown inline: null, a string, a number, a Boolean, an enum value, or another value shown with its string form.
 /// </summary>
-internal sealed class ScalarNode : ResultNode
+public sealed class ScalarNode : ResultNode
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ScalarNode"/> class.
+    /// </summary>
+    /// <param name="kind">The kind of the value.</param>
+    /// <param name="text">The text of the value, or <see langword="null"/> for <see cref="ScalarKind.Null"/>.</param>
     public ScalarNode( ScalarKind kind, string? text )
     {
         this.Kind = kind;
         this.Text = text;
     }
 
+    /// <summary>
+    /// Gets the kind of the value.
+    /// </summary>
     public ScalarKind Kind { get; }
 
+    /// <summary>
+    /// Gets the text of the value, formatted with the invariant culture, or <see langword="null"/> for <see cref="ScalarKind.Null"/>.
+    /// </summary>
     public string? Text { get; }
 }

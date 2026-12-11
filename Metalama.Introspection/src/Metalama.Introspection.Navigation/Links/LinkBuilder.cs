@@ -12,10 +12,14 @@ namespace Metalama.Introspection.Navigation.Links;
 /// <summary>
 /// Gets the stable anchor of an object: its declaration identifier, its type identifier, or an anchor given by the context.
 /// </summary>
-internal sealed class LinkBuilder
+public sealed class LinkBuilder
 {
     private readonly ILinkContext _context;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="LinkBuilder"/> class.
+    /// </summary>
+    /// <param name="context">The context that maps compilations to scopes.</param>
     public LinkBuilder( ILinkContext context )
     {
         this._context = context;

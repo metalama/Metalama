@@ -18,10 +18,19 @@ namespace Metalama.Introspection.Navigation.Links;
 /// <param name="Anchor">A declaration identifier, a type identifier, a collection name, or <c>query/…</c>.</param>
 /// <param name="Steps">Property names, zero-based indexes, or key steps.</param>
 /// <param name="Fingerprint">The fingerprint of the workspace when the link was produced. Formatted only for fragile links.</param>
-internal sealed record Link( string? Workspace, string Scope, bool IsTransformed, string Anchor, ImmutableArray<string> Steps, string? Fingerprint )
+public sealed record Link( string? Workspace, string Scope, bool IsTransformed, string Anchor, ImmutableArray<string> Steps, string? Fingerprint )
 {
+    /// <summary>
+    /// The scheme of an absolute link.
+    /// </summary>
     public const string Scheme = "metalama://";
+    /// <summary>
+    /// The scope that designates the whole workspace instead of one project.
+    /// </summary>
     public const string WholeWorkspaceScope = "~";
+    /// <summary>
+    /// The prefix of an anchor that designates the result of a query.
+    /// </summary>
     public const string QueryAnchorPrefix = "query/";
 
     /// <summary>
@@ -30,6 +39,9 @@ internal sealed record Link( string? Workspace, string Scope, bool IsTransformed
     /// </summary>
     public bool IsFragile => this.IsQueryAnchor || this.Steps.Any( IsIndexStep );
 
+    /// <summary>
+    /// Gets a value indicating whether the anchor designates the result of a query.
+    /// </summary>
     public bool IsQueryAnchor => this.Anchor.StartsWith( QueryAnchorPrefix, StringComparison.Ordinal );
 
     /// <summary>
@@ -37,8 +49,18 @@ internal sealed record Link( string? Workspace, string Scope, bool IsTransformed
     /// </summary>
     public bool IsIdentifierAnchor => IsIdentifier( this.Anchor );
 
+    /// <summary>
+    /// Returns a copy of the link with one more step.
+    /// </summary>
+    /// <param name="step">A property name, a zero-based index, or a key step.</param>
+    /// <returns>The link of the object reached by <paramref name="step"/> from the object of the current link.</returns>
     public Link WithStep( string step ) => this with { Steps = this.Steps.Add( step ) };
 
+    /// <summary>
+    /// Determines whether a step is a zero-based index in a collection.
+    /// </summary>
+    /// <param name="step">The step.</param>
+    /// <returns><see langword="true"/> when the step consists of ASCII digits only.</returns>
     public static bool IsIndexStep( string step ) => step.Length > 0 && step.All( char.IsAsciiDigit );
 
     /// <summary>
@@ -47,6 +69,11 @@ internal sealed record Link( string? Workspace, string Scope, bool IsTransformed
     /// </summary>
     public static bool IsKeyStep( string step ) => step.Length > 0 && char.IsAsciiLetterLower( step[0] );
 
+    /// <summary>
+    /// Determines whether an anchor is a declaration, type or assembly identifier, which starts with letters followed by a colon, such as <c>T:</c>.
+    /// </summary>
+    /// <param name="anchor">The anchor.</param>
+    /// <returns><see langword="true"/> when the anchor is an identifier, <see langword="false"/> when it is a collection name or a query.</returns>
     public static bool IsIdentifier( string anchor )
     {
         var colon = anchor.IndexOf( ':', StringComparison.Ordinal );
@@ -99,6 +126,7 @@ internal sealed record Link( string? Workspace, string Scope, bool IsTransformed
     public override string ToString() => this.ToAbsoluteString();
 
     // ImmutableArray compares by reference, so the steps are compared by value here.
+    /// <inheritdoc />
     public bool Equals( Link? other )
         => other != null
            && string.Equals( this.Workspace, other.Workspace, StringComparison.Ordinal )

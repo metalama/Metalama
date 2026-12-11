@@ -25,12 +25,18 @@ namespace Metalama.Introspection.Navigation.Results;
 /// the limits of <see cref="ResultTreeOptions"/>. Every getter and enumeration runs here, so that the tree no longer
 /// depends on the value once it is built.
 /// </summary>
-internal sealed class ResultTreeBuilder
+public sealed class ResultTreeBuilder
 {
     private readonly ResultTreeOptions _options;
     private readonly LinkBuilder? _linkBuilder;
     private readonly FacadeTypeFactory _facadeTypeFactory;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ResultTreeBuilder"/> class.
+    /// </summary>
+    /// <param name="options">The limits of the tree.</param>
+    /// <param name="linkBuilder">The builder of the links of the nodes, or <see langword="null"/> to build a tree without links.</param>
+    /// <param name="facadeTypeFactory">The factory that decides which properties of an object are shown, or <see langword="null"/> to use <see cref="FacadeTypeFactory.Default"/>.</param>
     public ResultTreeBuilder( ResultTreeOptions options, LinkBuilder? linkBuilder = null, FacadeTypeFactory? facadeTypeFactory = null )
     {
         this._options = options;
