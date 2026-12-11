@@ -1,4 +1,8 @@
 <Project>
     <Import Project="../Directory.Packages.props" />
 
+    <ItemGroup>
+        <!-- The standalone tests reference the Metalama.Patterns packages that the build has just produced. -->
+        <PackageVersion Include="Metalama.Patterns.Observability" Version="$(MetalamaVersion)" />
+    </ItemGroup>
 </Project>
