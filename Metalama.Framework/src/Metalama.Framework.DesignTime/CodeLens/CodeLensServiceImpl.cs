@@ -43,7 +43,8 @@ internal sealed class CodeLensServiceImpl : PreviewPipelineBasedService, ICodeLe
     private sealed record CodePointData(
         string FilePath,
         ISymbol Symbol,
-        DesignTimeAspectPipelineResult PipelineResult );
+        DesignTimeAspectPipelineResult PipelineResult,
+        bool IsPipelineFailed );
 
     private async ValueTask<CodePointData?> GetCodePointDataAsync(
         ProjectKey projectKey,
@@ -64,7 +65,7 @@ internal sealed class CodeLensServiceImpl : PreviewPipelineBasedService, ICodeLe
             return null;
         }
 
-        var pipelineResult = pipeline.AspectPipelineResult;
+        var (pipelineResult, isPipelineFailed) = pipeline.GetResultAndFailure();
 
         var compilation = await project.GetCompilationAsync( cancellationToken );
 
@@ -96,7 +97,7 @@ internal sealed class CodeLensServiceImpl : PreviewPipelineBasedService, ICodeLe
             return null;
         }
 
-        return new CodePointData( filePath, symbol, pipelineResult );
+        return new CodePointData( filePath, symbol, pipelineResult, isPipelineFailed );
     }
 
     public async Task<CodeLensSummary> GetCodeLensSummaryAsync(
@@ -109,6 +110,16 @@ internal sealed class CodeLensServiceImpl : PreviewPipelineBasedService, ICodeLe
         if ( codePointData == null )
         {
             return CodeLensSummary.NoAspect;
+        }
+
+        // A failed pipeline must be reported before anything is read from the pipeline result. The result is empty or out
+        // of date after a failure, and it would otherwise be displayed as a file that has not been analyzed yet, or as the
+        // aspect counts of a previous state. See #2453.
+        if ( codePointData.IsPipelineFailed )
+        {
+            this._logger.Trace?.Log( $"Returning '{CodeLensSummary.PipelineFailed.Description}' for symbol '{symbolId}' in '{projectKey}' because the pipeline failed." );
+
+            return CodeLensSummary.PipelineFailed;
         }
 
         // Try to get a description from the symbol classifier.

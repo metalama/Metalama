@@ -56,6 +56,19 @@ public sealed partial class DesignTimeAspectPipeline
 
         public DesignTimeAspectPipelineResult PipelineResult { get; }
 
+        /// <summary>
+        /// Gets a value indicating whether the last transition of the pipeline to this state was a failed execution: the
+        /// compile-time reference assemblies or a referenced project could not be processed, or the aspect pipeline failed.
+        /// A failure of the configuration is not included, because it is stored in <see cref="Configuration"/>.
+        /// </summary>
+        public bool HasExecutionFailure { get; }
+
+        /// <summary>
+        /// Gets a value indicating whether <see cref="PipelineResult"/> cannot be trusted because the pipeline failed, either
+        /// in its configuration or in its execution. See #2453.
+        /// </summary>
+        public bool IsFailed => this.HasExecutionFailure || this.Configuration is { IsSuccessful: false };
+
         private long SnapshotId { get; }
 
         internal PipelineState( DesignTimeAspectPipeline pipeline )
@@ -79,7 +92,14 @@ public sealed partial class DesignTimeAspectPipeline
             this.Status = prototype.Status;
             this.PipelineResult = prototype.PipelineResult;
             this._dependencies = prototype._dependencies;
+            this.HasExecutionFailure = prototype.HasExecutionFailure;
             this.SnapshotId = prototype.SnapshotId + 1;
+        }
+
+        private PipelineState( PipelineState prototype, bool hasExecutionFailure )
+            : this( prototype )
+        {
+            this.HasExecutionFailure = hasExecutionFailure;
         }
 
         private PipelineState(
@@ -125,11 +145,13 @@ public sealed partial class DesignTimeAspectPipeline
             PipelineState prototype,
             ProjectVersion projectVersion,
             DesignTimeAspectPipelineResult pipelineResult,
-            DependencyGraph dependencies ) : this( prototype )
+            DependencyGraph dependencies,
+            bool hasExecutionFailure ) : this( prototype )
         {
             this.PipelineResult = pipelineResult;
             this.ProjectVersion = projectVersion;
             this._dependencies = dependencies;
+            this.HasExecutionFailure = hasExecutionFailure;
         }
 
         private static IReadOnlyList<SyntaxTree> GetCompileTimeSyntaxTrees(
@@ -578,7 +600,13 @@ public sealed partial class DesignTimeAspectPipeline
 
             // We intentionally commit the pipeline state here so that the caller, not us, can decide what part of the work should be committed
             // in case of cancellation. From our point of view, this is a safe place to commit.
-            state = state.SetPipelineResult( compilation, result, newDependencies, projectVersion, getConfigurationResult.Value );
+            state = state.SetPipelineResult(
+                compilation,
+                result,
+                newDependencies,
+                projectVersion,
+                getConfigurationResult.Value,
+                hasExecutionFailure: !pipelineResult.IsSuccessful );
 
             return (new DesignTimeAspectPipelineResultAndState(
                         state.ProjectVersion.AssertNotNull(),
@@ -592,12 +620,19 @@ public sealed partial class DesignTimeAspectPipeline
             DesignTimePipelineExecutionResult pipelineResult,
             DependencyGraph dependencies,
             DesignTimeProjectVersion projectVersion,
-            AspectPipelineConfiguration configuration )
+            AspectPipelineConfiguration configuration,
+            bool hasExecutionFailure )
         {
             var compilationResult = this.PipelineResult.Update( compilation, projectVersion, pipelineResult, configuration );
 
-            return new PipelineState( this, (ProjectVersion) projectVersion.ProjectVersion, compilationResult, dependencies );
+            return new PipelineState( this, (ProjectVersion) projectVersion.ProjectVersion, compilationResult, dependencies, hasExecutionFailure );
         }
+
+        /// <summary>
+        /// Returns a state that records whether the preparation of an execution failed, before the aspect pipeline could run.
+        /// </summary>
+        public PipelineState WithExecutionFailure( bool hasExecutionFailure )
+            => hasExecutionFailure == this.HasExecutionFailure ? this : new PipelineState( this, hasExecutionFailure );
 
         public PipelineState Pause()
         {
