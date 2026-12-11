@@ -11,6 +11,9 @@
 
         <!-- Uses Metalama internals (WeakCache, MetalamaStringFormatter, GetRoslynCompilation), as Metalama.LinqPad does. -->
         <NoWarn>$(NoWarn);LAMA0820</NoWarn>
+
+        <!-- The public API of this package is supported, so its documentation ships with it. -->
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
     </PropertyGroup>
 
     <ItemGroup>
@@ -18,10 +21,6 @@
         <PackageReference Include="Metalama.Framework.Sdk" ExcludeAssets="build;buildTransitive" />
         <PackageReference Include="JetBrains.Annotations" PrivateAssets="all" />
 
-        <InternalsVisibleTo Include="Metalama.LinqPad" />
-        <InternalsVisibleTo Include="Metalama.LinqPad.Tests" />
-        <InternalsVisibleTo Include="metalama-mcp" />
-        <InternalsVisibleTo Include="Metalama.Mcp.Tests" />
         <InternalsVisibleTo Include="Metalama.Introspection.Navigation.Tests" />
     </ItemGroup>
 

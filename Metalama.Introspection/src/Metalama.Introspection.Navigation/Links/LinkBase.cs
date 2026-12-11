@@ -12,7 +12,7 @@ namespace Metalama.Introspection.Navigation.Links;
 /// <param name="Workspace">The key of the workspace.</param>
 /// <param name="Scope">The default scope, or <c>null</c> when the workspace has several projects or target frameworks.</param>
 /// <param name="IsTransformed">Whether the default code version is the transformed code.</param>
-internal sealed record LinkBase( string? Workspace, string? Scope, bool IsTransformed = false )
+public sealed record LinkBase( string? Workspace, string? Scope, bool IsTransformed = false )
 {
     public override string ToString()
     {

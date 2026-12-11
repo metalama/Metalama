@@ -7,4 +7,6 @@ namespace Metalama.Introspection.Navigation.Results;
 /// <summary>
 /// A segment of a <see cref="RichTextNode"/>: either literal text or an argument.
 /// </summary>
-internal sealed record RichTextSegment( string? Text, ResultNode? Argument );
+/// <param name="Text">The text of the segment. For an argument, the argument formatted as in the text.</param>
+/// <param name="Argument">The argument, collapsed, or <see langword="null"/> when the segment is literal text.</param>
+public sealed record RichTextSegment( string? Text, ResultNode? Argument );

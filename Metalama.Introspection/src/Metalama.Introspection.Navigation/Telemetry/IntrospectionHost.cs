@@ -11,7 +11,7 @@ namespace Metalama.Introspection.Navigation.Telemetry;
 /// The name of a member is sent in usage reports and is part of the kind of the usage session, so renaming a member
 /// changes the reported data.
 /// </remarks>
-internal enum IntrospectionHost
+public enum IntrospectionHost
 {
     /// <summary>
     /// The Metalama.Mcp server.

@@ -7,4 +7,6 @@ namespace Metalama.Introspection.Navigation.Results;
 /// <summary>
 /// A property of an expanded <see cref="ObjectNode"/>.
 /// </summary>
-internal sealed record PropertyNode( string Name, ResultNode Value );
+/// <param name="Name">The name of the property.</param>
+/// <param name="Value">The value of the property, or an <see cref="ErrorNode"/> when getting it threw an exception.</param>
+public sealed record PropertyNode( string Name, ResultNode Value );

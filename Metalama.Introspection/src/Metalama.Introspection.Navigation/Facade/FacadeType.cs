@@ -21,15 +21,24 @@ namespace Metalama.Introspection.Navigation.Facade;
 /// fields of the nearest public base type. Members and interfaces marked with <see cref="HiddenAttribute"/>, and properties
 /// marked with <see cref="ObsoleteAttribute"/>, are skipped.
 /// </remarks>
-internal sealed class FacadeType
+public sealed class FacadeType
 {
     private readonly FacadeTypeFactory _factory;
     private readonly ImmutableDictionary<string, FacadeProperty> _propertiesByName;
 
+    /// <summary>
+    /// Gets the names of the displayed properties, in display order.
+    /// </summary>
     public IEnumerable<string> PropertyNames { get; }
 
+    /// <summary>
+    /// Gets the types of the displayed properties, in display order.
+    /// </summary>
     public IEnumerable<Type> PropertyTypes { get; }
 
+    /// <summary>
+    /// Gets the displayed properties, in display order: first by the priority of their name, such as <c>Name</c>, then scalar properties before collections, then by name. The properties of an anonymous type keep the order of its declaration.
+    /// </summary>
     public ImmutableArray<FacadeProperty> Properties { get; }
 
     internal FacadeType( FacadeTypeFactory factory, Type type )

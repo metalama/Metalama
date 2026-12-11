@@ -38,7 +38,7 @@ namespace Metalama.Introspection.Navigation.Telemetry;
 /// No method of this class throws. Telemetry must never cause a load or a query to fail.
 /// </para>
 /// </remarks>
-internal static class IntrospectionTelemetry
+public static class IntrospectionTelemetry
 {
     /// <summary>
     /// The maximal length of a string value of a metric.

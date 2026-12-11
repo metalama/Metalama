@@ -10,10 +10,13 @@ namespace Metalama.Introspection.Navigation.Facade
     /// <summary>
     /// Orders instances of <see cref="FacadeProperty"/>.
     /// </summary>
-    internal sealed class PropertyComparer : IComparer<(string Name, Type Type)>
+    public sealed class PropertyComparer : IComparer<(string Name, Type Type)>
     {
         private PropertyComparer() { }
 
+        /// <summary>
+        /// Gets the only instance of the <see cref="PropertyComparer"/> class.
+        /// </summary>
         public static readonly PropertyComparer Instance = new();
 
         private static int GetPropertyNamePriority( string s )
@@ -33,6 +36,7 @@ namespace Metalama.Introspection.Navigation.Facade
 
         private static int GetPropertyTypePriority( Type t ) => t.GetInterface( "IEnumerable`1" ) != null ? 1 : 0;
 
+        /// <inheritdoc />
         public int Compare( (string Name, Type Type) x, (string Name, Type Type) y )
         {
             var priorityComparison = GetPropertyNamePriority( x.Name ).CompareTo( GetPropertyNamePriority( y.Name ) );
